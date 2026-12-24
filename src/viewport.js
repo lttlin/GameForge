@@ -6,6 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { generate } from './generate.js'
 import { presets } from './recipes.js'
+import { iconCamera } from './framing.js'
 
 function floorGrid() {
   const vertices = [], colors = []
@@ -67,6 +68,16 @@ export function createViewport(canvas, axis) {
   const labels = [...axis.children]
   const axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
   function draw() {
+    // The wireframe is an inspection overlay. Cache shadows from solid
+    // geometry even when editing the model with wireframe switched on.
+    if (renderer.shadowMap.needsUpdate && mat.wireframe) {
+      mat.wireframe = false
+      try {
+        renderer.render(scene, camera)
+      } finally {
+        mat.wireframe = true
+      }
+    }
     renderer.render(scene, camera)
     axes.forEach((v, i) => {
       const p = point.copy(v).transformDirection(camera.matrixWorldInverse)
@@ -166,6 +177,28 @@ export function createViewport(canvas, axis) {
   new ResizeObserver(resize).observe(canvas)
   controls.addEventListener('change', draw)
   let animation
+  function exportIcon() {
+    if (renderer.getContext().isContextLost()) throw Error('WebGL unavailable')
+    const shot = iconCamera(model.geometry, camera)
+    const ratio = renderer.getPixelRatio()
+    const helpers = [grid, floor, bounds]
+    const visible = helpers.map(item => item.visible)
+    const wireframe = mat.wireframe
+    try {
+      for (const item of helpers) item.visible = false
+      mat.wireframe = false
+      renderer.setDrawingBufferSize(1024, 1024, 1)
+      renderer.render(scene, shot)
+      // toBlob captures the pixels immediately. Restore the live scene before
+      // the next animation frame even if the encoder takes longer.
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    } finally {
+      helpers.forEach((item, i) => { item.visible = visible[i] })
+      mat.wireframe = wireframe
+      renderer.setDrawingBufferSize(width, height, ratio)
+      draw()
+    }
+  }
   function tick() {
     if (controls.autoRotate) {
       controls.update()
@@ -173,7 +206,7 @@ export function createViewport(canvas, axis) {
     }
   }
   return {
-    thumbnails, display, reset,
+    thumbnails, display, reset, exportIcon,
     toggle(key) {
       if (key === 'spin') {
         controls.autoRotate = !controls.autoRotate

@@ -9,8 +9,11 @@
   "help": "使用帮助",
   "export": "导出 GLB",
   "more": "更多选项",
+  "png": "导出透明 PNG",
+  "pngDownload": "已开始下载 PNG",
+  "pngError": "无法保存 PNG，请检查 WebGL 2 后重试。",
   "json": "下载参数 JSON",
-  "import": "导入参数 JSON",
+  "import": "导入 JSON 或 GLB",
   "description": "资产描述",
   "shuffle": "换个示例",
   "placeholder": "例如，5 米高的蓝顶木屋",
@@ -62,7 +65,7 @@
   "valid": "坐标和顶点色有效，三角面无退化，法线与面朝向一致，模型已落地。",
   "aabb": "轴对齐包围盒 · 米",
   "ground": "最低点 Y = 0。包围盒仅用于检查，导出不含物理碰撞体。",
-  "badJson": "无法导入，请检查参数 JSON",
+  "badJson": "请选择有效的参数 JSON 或含参数的 GameForge GLB。",
   "download": "已开始下载 GLB",
   "jsonDownload": "已开始下载参数",
   "loaded": "已导入参数",
@@ -107,5 +110,5 @@
   "guideExample": "试试「蓝色木屋 6 米 精细 种子 42」或「tall pine without a base」。颜色会修改第一个色块，点击色块可单独调色。",
   "guideView": "视图与导出",
   "guideControls": "拖动旋转，滚轮或双指缩放。底部工具可切换网格、线框、包围盒和自动旋转。按 Esc 离开放大预览。",
-  "guideExport": "GLB 含顶点色和可选底座。原点为包围盒底面中心，尺寸按 X × Y × Z 排列。收藏仅存于本机浏览器，可通过导出菜单备份参数 JSON。"
+  "guideExport": "GLB 含顶点色和可选底座。原点为包围盒底面中心，尺寸按 X × Y × Z 排列。收藏仅存于本机浏览器，可通过导出菜单备份参数 JSON。可按当前视角导出透明 PNG，也能打开 GameForge 导出的 GLB 恢复参数。"
 }

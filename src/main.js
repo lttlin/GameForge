@@ -3,7 +3,7 @@ import { languages, detectLanguage, translate, exampleType } from './i18n.js'
 import { shell, icon } from './ui.js'
 import { presets, recipe, limits, parsePrompt } from './recipes.js'
 import { generate } from './generate.js'
-import { encodeGLB } from './glb.js'
+import { encodeGLB, readRecipe } from './glb.js'
 import { createViewport } from './viewport.js'
 
 const $ = selector => document.querySelector(selector)
@@ -24,7 +24,7 @@ const t = key => translate(locale, key)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const savedIndex = () => saved.findIndex(item => same(item, asset.config))
 let asset = generate({type: 'cottage'})
-let view, notice
+let view, notice, importId = 0
 const undo = [], redo = []
 const actions = ['grid', 'wire', 'bounds', 'spin']
 const toggles = {grid: true, wire: false, bounds: false, spin: false}
@@ -115,12 +115,12 @@ function travel(from, to) {
   apply(config, {home: changed, prompt: changed, record: false})
 }
 
-function download(data, ext, mime) {
+function download(data, ext, mime, config = asset.config) {
   const link = document.createElement('a')
-  link.download = `gameforge-${asset.config.type}-${asset.config.seed}.${ext}`
+  link.download = `gameforge-${config.type}-${config.seed}.${ext}`
   link.href = URL.createObjectURL(new Blob([data], {type: mime}))
   link.click()
-  toast(t(ext === 'glb' ? 'download' : 'jsonDownload'))
+  toast(t({glb: 'download', json: 'jsonDownload', png: 'pngDownload'}[ext]))
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
@@ -184,6 +184,7 @@ function init() {
   if (!view) {
     $('#unavailable').hidden = false
     $('#tools').hidden = true
+    $('#png').disabled = true
     $('.axis').style.display = 'none'
   }
   const prompt = $('#prompt')
@@ -292,20 +293,31 @@ function init() {
     $('#more').setAttribute('aria-expanded', !$('#menu').hidden)
   }
   $('#export').onclick = () => download(encodeGLB(asset), 'glb', 'model/gltf-binary')
+  $('#png').onclick = async () => {
+    const { config } = asset
+    try {
+      const png = await view.exportIcon()
+      if (!png) throw Error('PNG encoding failed')
+      download(png, 'png', 'image/png', config)
+    } catch {
+      toast(t('pngError'))
+    }
+  }
   $('#json').onclick = () => download(JSON.stringify(asset.config, null, 2), 'json', 'application/json')
   $('#import').onclick = () => $('#file').click()
   $('#file').onchange = async e => {
     const file = e.target.files[0]
     if (!file) return
+    e.target.value = ''
+    const id = ++importId, before = asset
     try {
-      if (file.size > 65536) throw Error('Too large')
-      const raw = JSON.parse(await file.text())
-      apply(recipe(raw.type, raw), {home: true, prompt: true})
+      const config = await readRecipe(file)
+      if (id !== importId || before !== asset) return
+      apply(config, {home: true, prompt: true})
       toast(t('loaded'))
     } catch {
-      toast(t('badJson'))
+      if (id === importId && before === asset) toast(t('badJson'))
     }
-    e.target.value = ''
   }
   updateUI()
 }

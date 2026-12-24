@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
-Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
+Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB or a transparent PNG icon. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
 
 ![GameForge showing a timber cabin with a tiled roof, spruce trees and a stone path](docs/studio.png)
 
@@ -23,6 +23,12 @@ Open [127.0.0.1:4312](http://127.0.0.1:4312). The first install fetches the lock
 2. Edit the seed, total height, horizontal scale, shape and colors. The dice button changes the seed. Select Low, Medium or High for separate levels of detail. Disable **Terrain base** to remove the plinth and scenery, including the cabin's surrounding trees.
 3. Drag to orbit, scroll or pinch to zoom. The toolbar controls the grid, wireframe, bounds, turntable, home view and expanded preview. Click **Geometry verified** to inspect the bounds.
 4. **Export GLB** downloads the current mesh. The adjacent menu saves or loads a JSON recipe. Try importing [blue-cottage.json](examples/blue-cottage.json). The bookmark stores the recipe in this browser. Keep a JSON copy when moving between files, devices or origins.
+
+### Make an icon or reopen a model
+
+- **Transparent PNG** in the export menu renders a 1024 × 1024 icon from the current angle. The whole silhouette fits inside the image, even if you zoomed into a detail. Grid, bounds, wireframe and the floor shadow stay out of the PNG. Turn off **Terrain base** for the model alone. This export needs WebGL 2.
+- **Load JSON or GLB** restores a recipe from a JSON file or a GLB exported by GameForge 0.1. You can undo an import. Try saving a model, choosing a different preset and reopening the GLB.
+- GLB recovery rebuilds the asset from the embedded recipe. Edits made to the mesh in another program are outside the recipe. The reader checks the container and reads up to 64 KiB of JSON. It never loads the geometry or follows external links. Save a separate JSON copy before using tools that remove metadata.
 
 ### Languages and descriptions
 

@@ -9,8 +9,11 @@
   "help": "使用說明",
   "export": "匯出 GLB",
   "more": "更多選項",
+  "png": "匯出透明 PNG",
+  "pngDownload": "已開始下載 PNG",
+  "pngError": "無法儲存 PNG，請檢查 WebGL 2 後再試。",
   "json": "下載參數 JSON",
-  "import": "匯入參數 JSON",
+  "import": "匯入 JSON 或 GLB",
   "description": "資產描述",
   "shuffle": "換個範例",
   "placeholder": "例如，5 公尺高的藍色木屋",
@@ -62,7 +65,7 @@
   "valid": "座標與頂點色有效，三角面無退化，法線與面朝向一致，模型已落地。",
   "aabb": "軸對齊邊界框 · 公尺",
   "ground": "最低點 Y = 0。邊界框僅供檢查，匯出不含碰撞體。",
-  "badJson": "無法匯入，請檢查參數 JSON",
+  "badJson": "請選擇有效的參數 JSON 或含參數的 GameForge GLB。",
   "download": "已開始下載 GLB",
   "jsonDownload": "已開始下載參數",
   "loaded": "已匯入參數",
@@ -107,5 +110,5 @@
   "guideExample": "試試「藍色木屋 6 米 精細 種子 42」或「tall pine without a base」。顏色會修改第一個色塊，點選色塊可單獨調色。",
   "guideView": "檢視與匯出",
   "guideControls": "拖曳旋轉，滾輪或雙指縮放。底部工具可切換格線、線框、邊界框與自動旋轉。按 Esc 離開放大預覽。",
-  "guideExport": "GLB 包含頂點色及可選底座。原點為邊界框底面中心，尺寸依 X × Y × Z 排列。收藏僅存於本機瀏覽器，可透過匯出選單備份參數 JSON。"
+  "guideExport": "GLB 包含頂點色及可選底座。原點為邊界框底面中心，尺寸依 X × Y × Z 排列。收藏僅存於本機瀏覽器，可透過匯出選單備份參數 JSON。可依目前視角匯出透明 PNG，也能開啟 GameForge 匯出的 GLB 還原參數。"
 }

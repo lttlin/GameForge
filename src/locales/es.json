@@ -9,8 +9,11 @@
   "help": "Ayuda",
   "export": "Exportar GLB",
   "more": "Más opciones",
+  "png": "PNG transparente",
+  "pngDownload": "Descarga de PNG iniciada",
+  "pngError": "No se pudo guardar el PNG. Revisa WebGL 2 e inténtalo de nuevo.",
   "json": "Guardar ajustes JSON",
-  "import": "Cargar ajustes JSON",
+  "import": "Abrir JSON o GLB",
   "description": "Descripción",
   "shuffle": "Probar otro ejemplo",
   "placeholder": "Prueba con una cabaña azul de 5 m",
@@ -62,7 +65,7 @@
   "valid": "Se verificaron coordenadas, colores, área de los triángulos, normales y contacto con el suelo.",
   "aabb": "Límites por eje · metros",
   "ground": "Punto inferior en Y = 0. La caja es una guía. No se exporta un colisionador.",
-  "badJson": "JSON de ajustes no válido",
+  "badJson": "Elige un JSON de ajustes válido o un GLB de GameForge con ajustes.",
   "download": "Descarga de GLB iniciada",
   "jsonDownload": "Descarga de ajustes iniciada",
   "loaded": "Ajustes cargados",
@@ -107,5 +110,5 @@
   "guideExample": "Prueba «cabaña azul de 6 metros detallada semilla 42». El color modifica la primera muestra. Selecciona cualquier muestra para cambiarla.",
   "guideView": "Vista y exportación",
   "guideControls": "Arrastra para girar y usa la rueda o dos dedos para acercar. La barra controla la cuadrícula, la malla, los límites y el giro. Esc cierra la vista ampliada.",
-  "guideExport": "El GLB incluye colores de vértices y la base opcional. El origen está en el centro inferior. Las dimensiones son X × Y × Z. Los marcadores se guardan en el navegador. Usa el menú de exportación para guardar los ajustes en JSON."
+  "guideExport": "El GLB incluye colores de vértices y la base opcional. El origen está en el centro inferior. Las dimensiones son X × Y × Z. Los marcadores se guardan en el navegador. Usa el menú de exportación para guardar los ajustes en JSON. Puedes guardar un PNG transparente desde el ángulo actual o abrir un GLB de GameForge para recuperar sus ajustes."
 }

@@ -49,7 +49,7 @@ header button { font-size: 13px; }
 #more { width: 32px; border-radius: 0 8px 8px 0; border-left: 1px solid #41211138; }
 #more svg { width: 15px; }
 #menu {
-  position: absolute; right: 0; top: 44px; min-width: 195px; padding: 5px; border-radius: 10px;
+  position: absolute; right: 0; top: 44px; min-width: 195px; width: max-content; max-width: calc(100vw - 28px); padding: 5px; border-radius: 10px;
   background: #27282e; box-shadow: 0 12px 36px #0006; border: 1px solid #ffffff19;
 }
 #menu button { width: 100%; justify-content: start; }

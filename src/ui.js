@@ -3,7 +3,7 @@ import {
   CircleHelp, Globe, Bookmark, BookmarkCheck, ChevronDown, WandSparkles, TextCursorInput,
   Grid3X3, BoxSelect, Focus, Maximize, Minimize, Play, Pause, Triangle, X, FileJson,
   Upload, Trash2, Undo2, Redo2, Mouse, Hand, Layers, CircleCheck, Scaling,
-  Palette, Library,
+  Palette, Library, Image,
 } from 'lucide'
 import { languages } from './i18n.js'
 import { presets } from './recipes.js'
@@ -13,7 +13,7 @@ const icons = {
   Globe, Bookmark, BookmarkCheck, ChevronDown, WandSparkles, TextCursorInput,
   Grid3X3, BoxSelect, Focus, Maximize, Minimize, Play, Pause, Triangle, X, FileJson,
   Upload, Trash2, Undo2, Redo2, Mouse, Hand, Layers, CircleCheck, Scaling,
-  Palette, Library,
+  Palette, Library, Image,
 }
 export const icon = name => createElement(icons[name], {
   width: 18, height: 18, 'aria-hidden': true, 'stroke-width': 1.8,
@@ -55,10 +55,11 @@ export function shell(t) {
       <button id="export" title="${t('export')}">${icon('Download')}${t('export')}</button>
       ${button('more','ChevronDown',t('more'),'aria-expanded="false"')}
       <div id="menu" hidden>
+        <button id="png">${icon('Image')}${t('png')}</button>
         <button id="json">${icon('FileJson')}${t('json')}</button>
         <button id="import">${icon('Upload')}${t('import')}</button>
       </div>
-      <input id="file" type="file" accept="application/json,.json" hidden>
+      <input id="file" type="file" accept="application/json,.json,model/gltf-binary,.glb" hidden>
     </div>
   </header>
   <main>
