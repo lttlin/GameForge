@@ -1,0 +1,179 @@
+// Isolated Chromium profiles, no running dev server or network required.
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import validator from 'gltf-validator'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { inspect } from '../src/generate.js'
+import { messages, languages } from '../src/i18n.js'
+import { presets } from '../src/recipes.js'
+
+const output = 'output/playwright/'
+await mkdir(output, {recursive: true})
+const url = new URL('../dist/GameForge.html', import.meta.url).href
+const browser = await chromium.launch({channel: process.env.GAMEFORGE_BROWSER || 'chrome', headless: true})
+const errors = []
+async function open(locale, preferences) {
+  const context = await browser.newContext({ locale, offline: true, viewport: {width: 1440, height: 900} })
+  if (preferences) {
+    await context.addInitScript(tags => Object.defineProperty(navigator, 'languages', {get: () => tags}), preferences)
+  }
+  const page = await context.newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('request', r => { if (/^https?:/.test(r.url())) errors.push('Unexpected URL ' + r.url()) })
+  await page.goto(url)
+  await page.waitForSelector('#lang')
+  assert.ok(await page.isHidden('#unavailable'), errors.join('\n'))
+  return page
+}
+
+async function checkLanguage(page, lang) {
+  assert.equal(await page.getAttribute('html','lang'), lang)
+  assert.equal(await page.inputValue('#lang'), lang)
+  assert.equal(await page.textContent('#export'), messages[lang].export)
+}
+
+async function checkLayout(page, name) {
+  const overlaps = await page.evaluate(() => {
+    const overflow = []
+    if (document.documentElement.scrollWidth > innerWidth + 1) overflow.push('body')
+    for (const el of document.querySelectorAll('header, aside, .presets button, #tools, .segments button, .palette label, footer')) {
+      if (el.scrollWidth > el.clientWidth + 2) overflow.push(el.id || el.textContent.trim().slice(0,30))
+    }
+    const axis = document.querySelector('.axis').getBoundingClientRect()
+    if (document.querySelector('.title').getBoundingClientRect().right > axis.left) overflow.push('axis')
+    const prompt = document.querySelector('#prompt')
+    if (prompt.scrollHeight > prompt.clientHeight + 1) overflow.push('example text')
+    return overflow
+  })
+  await page.screenshot({path: output + name + '.png', fullPage: true, animations: 'disabled'})
+  assert.deepEqual(overlaps, [], 'Layout overflow ' + name + ': ' + overlaps.join(', '))
+}
+
+async function download(page, selector, file) {
+  const [result] = await Promise.all([page.waitForEvent('download'), page.click(selector)])
+  await result.saveAs(output + file)
+  return readFile(output + file)
+}
+
+async function run() {
+  for (const [locale, expected, list] of [
+    ['zh-TW', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['ja-JP', 'ja'], ['ko-KR', 'ko'],
+    ['es-MX', 'es'], ['fr-FR', 'en'], ['en-GB', 'en'], ['de-DE','zh-Hant',['it-IT','zh-HK','es-ES']],
+    ['de-DE','zh-Hans',['fr-FR','zh-Hans','zh-Hant']], ['de-DE','es',['de-DE','es-AR','ja-JP']],
+  ]) {
+    const p = await open(locale, list)
+    await checkLanguage(p, expected)
+    assert.equal(await p.evaluate(() => localStorage.getItem('gameforge:language')), null)
+    await p.context().close()
+  }
+  console.log('Browser language preferences and fallbacks OK')
+  const page = await open('de-DE')
+  const click = selector => page.click(selector)
+  const value = selector => page.inputValue(selector)
+  // Crop out the title and floating toolbar, including their hover transitions.
+  const rect = await page.locator('canvas').boundingBox()
+  const shot = () => page.screenshot({ clip: {
+    x: rect.x + 80, y: rect.y + 100, width: rect.width - 160, height: rect.height - 220,
+  } })
+  const name = () => page.textContent('#name')
+  await checkLayout(page, 'desktop')
+  for (const lang of Object.keys(languages)) {
+    await page.selectOption('#lang', lang)
+    await checkLanguage(page, lang)
+    await page.reload()
+    await checkLanguage(page, lang)
+    for (const type of Object.keys(presets)) {
+      await click('[data-type=' + type + ']')
+      assert.equal(await value('#prompt'), messages[lang][type + 'Example'])
+      await click('#generate')
+      assert.equal(await name(), messages[lang][type])
+      assert.ok(await page.isHidden('#error'))
+    }
+    await click('[data-type=cottage]')
+    await page.reload()
+    await page.setViewportSize({width: 375, height: 812})
+    await checkLayout(page, 'mobile-' + lang)
+    for (const [width,height] of [[320, 640], [820, 820], [1280, 720]]) {
+      await page.setViewportSize({width, height})
+      await checkLayout(page, width + '-' + lang)
+    }
+    await page.setViewportSize({width: 1440, height: 900})
+  }
+  console.log('All six UI languages, 36 examples, manual preference reload and mobile layouts OK')
+  await page.selectOption('#lang','en')
+  await page.reload()
+  await checkLanguage(page, 'en')
+  const before = await shot()
+  await page.mouse.move(610, 421)
+  await page.mouse.down()
+  await page.mouse.move(802, 492, {steps: 6})
+  await page.mouse.up()
+  const rotated = await shot()
+  assert.ok(!before.equals(rotated), 'drag must change the rendered canvas')
+  await page.mouse.wheel(0, -120)
+  await page.waitForTimeout(150)
+  assert.ok(!rotated.equals(await shot()), 'zoom must change the rendered canvas')
+  await click('#home')
+  assert.ok(before.equals(await shot()), 'home restores both zoom and angle')
+  for (const key of ['wire','grid','bounds','spin']) {
+    const pressed = await page.getAttribute('#' + key, 'aria-pressed')
+    await click('#' + key)
+    assert.notEqual(await page.getAttribute('#' + key, 'aria-pressed'), pressed)
+    await click('#' + key)
+  }
+  await click('#expand')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getAttribute('#expand','aria-pressed'), 'false')
+  await page.fill('#prompt','蓝色木屋 6 米 精细 种子 42')
+  await page.press('#prompt','Enter')
+  assert.equal(await value('#seed'),'42')
+  assert.equal(await value('#height'),'6')
+  assert.equal(await value('#color0'),'#477bb1')
+  await page.fill('#prompt','unrecognized')
+  await click('#generate')
+  assert.ok(await page.isVisible('#error'))
+  await page.fill('#prompt','tall pine without a base')
+  await click('#generate')
+  assert.equal(await name(), 'Alpine spruce')
+  assert.ok(await page.isDisabled('#scatter'))
+  await click('#base')
+  await page.fill('#seed','0')
+  await page.press('#seed','Enter')
+  await page.press('#shape','ArrowRight')
+  assert.equal(await value('#shape'),'6')
+  await click('#undo')
+  assert.equal(await value('#shape'),'5')
+  await click('#redo')
+  assert.equal(await value('#shape'),'6')
+  await page.fill('#color0','#123456')
+  await click('[data-detail="2"]')
+  await click('#save')
+  await page.reload()
+  await click('#library')
+  await click('[data-load="0"]')
+  assert.equal(await name(), 'Alpine spruce')
+  assert.equal(await value('#seed'),'0')
+  assert.equal(await value('#color0'),'#123456')
+  await click('#more')
+  const config = JSON.parse(await download(page, '#json', 'recipe.json'))
+  assert.equal(config.detail, 2)
+  assert.equal(config.shape, 6)
+  await click('#reset')
+  await page.setInputFiles('#file', output + 'recipe.json')
+  await page.waitForFunction(() => document.querySelector('#seed').value === '0')
+  const bytes = new Uint8Array(await download(page, '#export', 'pine.glb'))
+  const {issues} = await validator.validateBytes(bytes)
+  assert.equal(issues.numErrors + issues.numWarnings, 0)
+  const {scene} = await new GLTFLoader().parseAsync(bytes.buffer, '')
+  const [model] = scene.children
+  assert.deepEqual(model.userData.gameforge, config)
+  const stats = inspect(model.geometry)
+  assert.ok((await page.textContent('#stats')).includes(stats.triangles.toLocaleString('en-US')))
+  assert.deepEqual(errors, [])
+  console.log('Offline rendering, orbit, zoom, controls, undo, bookmark, JSON and GLB round-trip OK')
+}
+
+try { await run() } finally { await browser.close() }

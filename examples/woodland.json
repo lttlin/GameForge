@@ -1,0 +1,8 @@
+[
+  { "type": "cottage", "seed": 24816 },
+  { "type": "pine", "height": 7.5, "shape": 6, "seed": 983, "base": false },
+  { "type": "rock", "width": 130, "detail": 0, "seed": 813 },
+  { "type": "tower", "shape": 4, "seed": 142, "detail": 2, "base": false },
+  { "type": "maple", "height": 5, "seed": 724, "scatter": 85 },
+  { "type": "crystal", "colors": ["#26bfb3", "#1e5385", "#b0fff9", "#494961"], "seed": 40 }
+]

@@ -1,0 +1,80 @@
+# GameForge
+
+[简体中文](README.zh-CN.md) · [MIT license](LICENSE)
+
+Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
+
+![GameForge showing a timber cabin with a tiled roof, spruce trees and a stone path](docs/studio.png)
+
+## Run locally
+
+Use Node.js 22.12+ and npm. A WebGL 2 browser is needed for interactive 3D.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:4312](http://127.0.0.1:4312). The first install fetches the locked dependencies. To make a portable copy, run `npm run build`, then open **`dist/GameForge.html`** directly in your browser. This file includes the scripts, styles, translations and licenses. For a local HTTP preview, stop the development server and run `npm run preview`.
+
+## Make an asset
+
+1. Select a preset or enter a description and press Enter. Try `blue cottage 6 m detailed seed 42`, `tall pine without a base`, or `宽大的岩石 2 米 种子 21`.
+2. Edit the seed, total height, horizontal scale, shape and colors. The dice button changes the seed. Select Low, Medium or High for separate levels of detail. Disable **Terrain base** to remove the plinth and scenery, including the cabin's surrounding trees.
+3. Drag to orbit, scroll or pinch to zoom. The toolbar controls the grid, wireframe, bounds, turntable, home view and expanded preview. Click **Geometry verified** to inspect the bounds.
+4. **Export GLB** downloads the current mesh. The adjacent menu saves or loads a JSON recipe. Try importing [blue-cottage.json](examples/blue-cottage.json). The bookmark stores the recipe in this browser. Keep a JSON copy when moving between files, devices or origins.
+
+### Languages and descriptions
+
+The interface includes English, 简体中文, 繁體中文, 日本語, 한국어 and Español. On first use, the app takes the first supported browser language and falls back to English. Chinese script tags take precedence over region. TW, HK and MO select Traditional Chinese by default. The language menu saves your choice in local storage. Each language has an independent [translation file](src/locales), with English as the fallback for missing keys.
+
+All 36 localized example descriptions work as written. **Custom descriptions use Chinese and English keywords.** Generation starts from preset defaults. Supported modifiers include colors, a height in metres, tall/short, wide/slim, simple/detailed, no base and seed. A color word changes the first swatch. Unknown modifiers are ignored. An unknown subject leaves the current model unchanged. This is a deterministic rule parser.
+
+## Recipes and batches
+
+```sh
+npm run batch -- examples/woodland.json output/woodland
+```
+
+The [sample batch](examples/woodland.json) creates six GLBs. Pass one recipe object or an array. Only `type` is required. The command validates parameters, writes sequentially, and stops at an existing filename to protect earlier results. Use a fresh output directory for another run.
+
+| Type | Shape parameter |
+| --- | --- |
+| `cottage` | Roof pitch, 25–58 degrees |
+| `pine` | Canopy tiers, 3–8 |
+| `rock` | Boulders, 1–9 |
+| `tower` | Storeys, 1–5 |
+| `maple` | Main branches, 3–10 |
+| `crystal` | Crystal columns, 2–12 |
+
+For reproducibility, keep the entire recipe and generator version. The seed controls variation within a preset.
+
+| Field | Values |
+| --- | --- |
+| `seed` | Integer from 0 to 999999999 |
+| `height` | 0.5–20 m in 0.1 m steps, including terrain when enabled |
+| `width` | 55–160 percent on both X and Z |
+| `shape` | Integer, preset-specific range above |
+| `detail` | 0, 1, 2 for low, medium, high |
+| `base`, `scatter` | Boolean terrain toggle and integer decoration density from 0 to 100 |
+| `colors` | Four sRGB hex strings, each in `#rrggbb` format, in panel order |
+
+## Engine integration
+
+GLB uses glTF 2.0, metres, Y up, a bottom-centre pivot and one static triangle mesh with flat normals and linear RGB vertex colors. Use a material that reads `COLOR_0` in the target engine. The JSON recipe is embedded in the mesh node's `extras.gameforge`. Grid, guides, lights and camera stay in the preview.
+
+The generator checks finite coordinates, non-degenerate triangle areas, normals, colors, positive extents and contact with Y = 0. The axis-aligned box is a placement guide. Intersecting parts are intentional. There is no watertightness guarantee, physical collider, UV texture set, rig or automatic runtime LOD switching. Export individual detail levels if needed.
+
+## Verify and extend
+
+```sh
+npm test
+npm run build
+npm run check:ui
+```
+
+The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. Screenshots and test downloads go to `output/playwright/`.
+
+Contributions are welcome. Define presets and input rules in [recipes.js](src/recipes.js), build shapes in [models](src/models), register them in [generate.js](src/generate.js), and add labels to all six dictionaries. Include a deterministic test and a sample recipe. Keep the runtime offline.
+
+GameForge uses Three.js and Lucide. The generated distribution includes their notices. Project code and example recipes are available under the [MIT license](LICENSE).
