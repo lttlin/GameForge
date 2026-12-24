@@ -140,7 +140,7 @@ export function shell(t) {
     <div class="spacer"></div>
     <button id="checks">${icon('CircleCheck')}${t('verified')}</button>
   </footer>
-  <dialog>
+  <dialog aria-labelledby="dialog-title">
     <div class="row"><h2 id="dialog-title"></h2>${button('close','X',t('close'))}</div>
     <div id="dialog-body"></div>
   </dialog>

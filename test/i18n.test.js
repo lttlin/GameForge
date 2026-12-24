@@ -10,7 +10,11 @@ test('all six locales contain the same non-empty keys, including every control a
   for (const locale of Object.keys(languages)) {
     const strings = messages[locale]
     assert.deepEqual(Object.keys(strings).sort(), keys)
-    for (const text of Object.values(strings)) assert.ok(text.trim().length)
+    for (const [key, text] of Object.entries(strings)) {
+      assert.ok(text.trim().length)
+      const placeholders = value => (value.match(/{[a-z]+}/g) ?? []).sort()
+      assert.deepEqual(placeholders(text), placeholders(messages.en[key]), locale + '.' + key)
+    }
     for (const [type,p] of Object.entries(presets)) {
       for (const key of [type, p.shape[3], ...p.labels]) assert.ok(strings[key])
       assert.equal(exampleType(strings[type + 'Example']), type)
@@ -19,9 +23,9 @@ test('all six locales contain the same non-empty keys, including every control a
       assert.equal(parsePrompt(strings[type + 'Example'] + ' seed 9')?.type, type)
     }
   }
-  for (const file of ['main','ui']) {
+  for (const file of ['main','ui','library']) {
     const source = await readFile(new URL('../src/' + file + '.js', import.meta.url), 'utf8')
-    for (const [,key] of source.matchAll(/\bt\('([^']+)'\)/g)) assert.ok(messages.en[key], key)
+    for (const [,key] of source.matchAll(/(?:\b(?:t|libraryText)\(|error: )'([^']+)'/g)) assert.ok(messages.en[key], key)
   }
 })
 

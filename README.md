@@ -26,6 +26,22 @@ Open [127.0.0.1:4312](http://127.0.0.1:4312). The first install fetches the lock
 3. Drag to orbit, scroll or pinch to zoom. The toolbar controls the grid, wireframe, bounds, turntable, home view and expanded preview. Click **Geometry verified** to inspect the bounds.
 4. **Export GLB** downloads the current mesh. The adjacent menu saves or loads a JSON recipe. Try importing [blue-cottage.json](examples/blue-cottage.json). The bookmark stores the recipe in this browser. Keep a JSON copy when moving between files, devices or origins.
 
+### Back up and restore saved assets
+
+1. Bookmark the models you want to keep. Open **Saved → Back up JSON** to download `gameforge-saved.json`. The file contains a UTF-8 array of complete recipes in display order. It excludes unsaved edits, descriptions, language preferences and meshes.
+2. On the same or another device, open **Saved → Restore JSON** and select the backup. You can also import [woodland.json](examples/woodland.json) into an empty library. This works offline in `dist/GameForge.html`.
+3. Check the added, skipped and total counts. Existing recipes stay first. New recipes follow in file order. To open a restored model, select it in **Saved**. Restoring alone leaves the current model and undo history unchanged.
+
+The app fills in preset defaults and compares every recipe field. Field order and letter case in hex colors do not matter. Different settings with the same seed stay separate. Restoring the same file twice adds no duplicates.
+
+Choose a non-empty array with at most **500 entries** before deduplication and a file size of **256 KiB or less**. The merged library can hold up to **500 recipes**. The app validates the whole file before saving. If any entry is invalid, the limit is exceeded or browser storage cannot be updated, nothing is added. The dialog identifies invalid recipes by position, starting at 1. A single recipe object or GameForge GLB belongs in **Load JSON or GLB**.
+
+To turn the backup into GLBs, put the downloaded file in the project directory and run the existing batch command with a fresh output directory.
+
+```sh
+npm run batch -- gameforge-saved.json output/from-backup
+```
+
 ### Make an icon or reopen a model
 
 - **Transparent PNG** in the export menu renders a 1024 × 1024 icon from the current angle. The whole silhouette fits inside the image, even if you zoomed into a detail. Grid, bounds, wireframe and the floor shadow stay out of the PNG. Turn off **Terrain base** for the model alone. This export needs WebGL 2.
@@ -94,7 +110,7 @@ npm run build
 npm run check:ui
 ```
 
-The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. Screenshots and test downloads go to `output/playwright/`.
+The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. It also downloads a backup, runs it through the batch CLI, restores it twice, and checks invalid files and simulated storage failure. Screenshots and test downloads go to `output/playwright/`.
 
 Contributions are welcome. Define presets and input rules in [recipes.js](src/recipes.js), build shapes in [models](src/models), register them in [generate.js](src/generate.js), and add labels to all six dictionaries. Include a deterministic test and a sample recipe. Keep the runtime offline.
 

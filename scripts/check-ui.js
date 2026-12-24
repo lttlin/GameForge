@@ -1,12 +1,15 @@
 // Isolated Chromium profiles, no running dev server or network required.
 import assert from 'node:assert/strict'
-import { mkdir, readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import validator from 'gltf-validator'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { inspect } from '../src/generate.js'
 import { messages, languages } from '../src/i18n.js'
-import { presets } from '../src/recipes.js'
+import { presets, recipe } from '../src/recipes.js'
+import { readRecipe } from '../src/glb.js'
+import { savedLimit } from '../src/library.js'
 
 const output = 'output/playwright/'
 await mkdir(output, {recursive: true})
@@ -54,6 +57,7 @@ async function checkLayout(page, name) {
 
 async function download(page, selector, file) {
   const [result] = await Promise.all([page.waitForEvent('download'), page.click(selector)])
+  if (selector === '#backup') assert.equal(result.suggestedFilename(), 'gameforge-saved.json')
   if (selector === '#png') assert.match(result.suggestedFilename(), /^gameforge-[a-z]+-\d+\.png$/)
   await result.saveAs(output + file)
   return readFile(output + file)
@@ -91,6 +95,85 @@ async function saveIcon(page, filename) {
   return png
 }
 
+async function checkBatch(file, configs) {
+  const dir = await mkdtemp(output + 'batch-')
+  try {
+    const result = spawnSync(process.execPath, ['scripts/batch.js', file, dir], {encoding: 'utf8'})
+    assert.equal(result.status, 0, result.stderr)
+    const models = (await readdir(dir)).sort()
+    assert.equal(models.length, configs.length)
+    for (const [i, model] of models.entries()) {
+      const bytes = await readFile(dir + '/' + model)
+      assert.deepEqual(await readRecipe(new Blob([bytes])), configs[i])
+    }
+  } finally {
+    await rm(dir, {recursive: true, force: true})
+  }
+}
+
+async function checkBackups() {
+  const page = await open('en-US')
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('gameforge:saved:v1')))
+  const choose = async (file, message) => {
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.click('#restore')])
+    await picker.setFiles(file)
+    await page.waitForFunction(text => document.querySelector('#backup-result').textContent === text, message)
+  }
+  const input = data => ({name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data))})
+  const expected = [recipe('rock'), recipe('pine', {seed: 0})]
+  await page.click('[data-type=pine]')
+  await page.fill('#seed', '0')
+  await page.press('#seed', 'Enter')
+  await page.click('#save')
+  await page.click('[data-type=rock]')
+  await page.click('#save')
+  await page.click('[data-type=maple]')
+  await page.fill('#prompt', 'Unfinished draft')
+  await page.click('#library')
+  const file = 'gameforge-saved.json'
+  const backup = await download(page, '#backup', file)
+  assert.deepEqual(JSON.parse(backup), expected)
+  await checkBatch(output + file, expected)
+
+  // Restore into an empty library, then choose the very same file again.
+  await page.click('[data-remove="0"]')
+  await page.click('[data-remove="0"]')
+  assert.ok(await page.isDisabled('#backup'))
+  await choose(output + file, 'Added 2 · Duplicates skipped 0 · Total 2')
+  await choose(output + file, 'Added 0 · Duplicates skipped 2 · Total 2')
+  assert.deepEqual(await saved(), expected)
+  assert.ok(backup.equals(await download(page, '#backup', 'round-trip.json')))
+
+  // An invalid row or failed storage write must not commit even the valid prefix.
+  const extra = {type:'tower', seed:123}
+  await choose(input([extra, {type:'rock', seed:-1}]), messages.en.backupBadRow.replace('{index}', '2'))
+  await choose(input(extra), messages.en.backupInvalid)
+  await choose(input(Array(savedLimit + 1).fill(extra)), messages.en.backupTooMany.replace('{limit}', savedLimit))
+  await page.evaluate(() => {
+    window.originalSetItem = Storage.prototype.setItem
+    Storage.prototype.setItem = () => { throw new DOMException('Synthetic failure', 'QuotaExceededError') }
+  })
+  await choose(input([extra]), messages.en.storageError)
+  await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem })
+  assert.deepEqual(await saved(), expected)
+  assert.ok(backup.equals(await download(page, '#backup', 'after-failure.json')))
+  await choose(input([extra, {type:'rock'}, extra]), 'Added 1 · Duplicates skipped 2 · Total 3')
+  const restored = [...expected, recipe(extra.type, extra)]
+  assert.deepEqual(await saved(), restored)
+  await page.click('#close')
+  assert.equal(await page.textContent('#name'), messages.en.maple)
+  assert.equal(await page.inputValue('#prompt'), 'Unfinished draft')
+  await page.click('#undo')
+  assert.equal(await page.textContent('#name'), messages.en.rock)
+  assert.equal(await page.getAttribute('#save','aria-pressed'), 'true')
+  await page.reload()
+  await page.click('#library')
+  await page.click('[data-load="2"]')
+  assert.equal(await page.inputValue('#seed'), '123')
+  await page.context().close()
+  console.log('Offline backup, batch CLI, duplicate and invalid files, failed writes and persistent merge OK')
+}
+
 async function run() {
   for (const [locale, expected, list] of [
     ['zh-TW', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['ja-JP', 'ja'], ['ko-KR', 'ko'],
@@ -103,6 +186,7 @@ async function run() {
     await p.context().close()
   }
   console.log('Browser language preferences and fallbacks OK')
+  await checkBackups()
   const page = await open('de-DE')
   const click = selector => page.click(selector)
   const value = selector => page.inputValue(selector)
@@ -153,6 +237,18 @@ async function run() {
       await page.setViewportSize({width, height})
       await checkLayout(page, width + '-' + lang)
     }
+    await page.setViewportSize({width: 320, height: 640})
+    await click('#library')
+    assert.equal(await page.textContent('#backup'), messages[lang].backup)
+    assert.equal(await page.textContent('#restore'), messages[lang].restore)
+    await page.setInputFiles('#backup-file', 'examples/woodland.json')
+    await page.waitForSelector('[data-load="5"]')
+    await page.waitForFunction(() => !document.querySelector('#restore').disabled &&
+      document.querySelector('#backup-result').textContent.includes('6'))
+    assert.ok(await page.locator('#dialog-body').evaluate(el =>
+      el.scrollWidth <= el.clientWidth && !el.textContent.includes('{')))
+    await page.screenshot({path: output + 'saved-' + lang + '.png', animations: 'disabled'})
+    await click('#close')
     await page.setViewportSize({width: 1440, height: 900})
   }
   console.log('All six UI languages, 36 examples, manual preference reload and mobile layouts OK')

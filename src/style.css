@@ -170,9 +170,34 @@ dialog .row { padding: 14px 20px; border-bottom: 1px solid var(--line); }
 dialog h2 { font-size: 17px; }
 dialog h3 { font-size: 15px; margin-top: 18px; }
 #dialog-body { color: #c9cad0; padding: 0 20px 12px; max-height: 68dvh; overflow: auto; line-height: 1.7; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 17px; }
+.backup-actions button {
+  flex: 1 0 max-content; background: #303137; border: 1px solid #43444c;
+  height: 38px; padding: 0 13px; font-size: 13px;
+}
+.backup-actions svg { width: 16px; color: var(--accent); }
+.backup-actions button:hover:not(:disabled) { border-color: #777982; }
+#backup-hint { margin: 10px 0 13px; font-size: 12px; line-height: 1.55; color: #b3b5be; }
+#backup-result:not(:empty) {
+  margin-bottom: 12px; padding: 9px 12px; border-radius: 7px;
+  color: #9ee2b7; background: #80d6a110; font-size: 13px; line-height: 1.5;
+}
+#backup-result.failed:not(:empty) { color: #ffb794; background: #ff884914; }
+#saved-list { border-top: 1px solid #ffffff10; }
+#saved-list p { font-size: 13px; }
 .saved { padding: 8px 0; border-bottom: 1px solid #ffffff0f; }
-.saved button:first-child { flex: 1; justify-content: start; padding: 0 5px; flex-wrap: wrap; height: auto; min-height: 42px; }
-.saved span { font-size: 12px; color: #acadb7; margin-right: auto; }
+.saved button:first-child { flex: 1; min-width: 0; justify-content: start; padding: 0 5px; flex-wrap: wrap; height: auto; min-height: 42px; }
+.saved small { font-size: 12px; color: #acadb7; margin-right: auto; }
+.saved-colors { display: flex; gap: 7px; }
+@media (max-width: 520px) {
+  .saved button:first-child {
+    display: grid; grid-template-columns: auto 1fr auto; text-align: left;
+    row-gap: 4px; font-size: 13px; line-height: 1.5;
+  }
+  .saved button span:first-of-type { grid-column: 2 / -1; overflow-wrap: anywhere; }
+  .saved small { grid-column: 2; }
+}
+.saved .icon { flex-shrink: 0; }
 .saved b { width: 12px; height: 12px; border-radius: 4px; }
 #toast, #unavailable { padding: 10px 18px; font-size: 13px; color: white; background: #393b44; border-radius: 9px; }
 #toast { top: 80px; box-shadow: 0 8px 33px #0004; z-index: 9; animation: appear .2s ease-out; }

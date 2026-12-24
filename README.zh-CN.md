@@ -26,6 +26,22 @@ npm run dev
 3. 拖动旋转，滚轮或双指缩放。预览工具栏可切换地面网格、线框、包围盒和自动旋转，也可以复位视角或放大预览。点击「几何检查通过」查看边界。
 4. 点击「导出 GLB」下载当前网格，右侧下拉菜单可以保存和导入单个 JSON 参数文件。试试导入 [蓝顶木屋](examples/blue-cottage.json)。模型名旁的书签会把参数保存在当前浏览器。切换本地文件、设备或站点前，建议先备份 JSON。
 
+### 离线备份与还原收藏夹
+
+1. 用书签收藏要保留的模型。在「本地收藏」中点击「备份 JSON」，下载 `gameforge-saved.json`。文件是按列表顺序排列的 UTF-8 JSON 数组，只包含完整配方，不含未收藏的修改、描述文本、语言偏好或模型网格。
+2. 在原设备或新设备上打开「本地收藏」，点击「还原 JSON」并选择备份文件。空收藏夹也可以直接导入 [woodland.json](examples/woodland.json) 体验。离线单文件版 `dist/GameForge.html` 同样支持这些操作。
+3. 查看新增、跳过和收藏总数。原有收藏排在前面，新配方按文件顺序追加。还原不会切换当前模型或改变撤销历史。要打开某个模型，请在列表中点击该条收藏。
+
+程序会补齐预设默认值后比较所有参数，忽略字段顺序和十六进制色值的字母大小写。同一种子下参数不同的模型会分别保留。重复导入同一份备份不会新增重复项。
+
+文件须为非空数组，大小不超过 **256 KiB**，去重前最多 **500 条**，合并后收藏夹最多 **500 条**。程序先校验整份文件，再一次性保存。若任一条配方无效、超出上限或浏览器无法写入存储，整批都不会添加。无效配方会提示从 1 开始的条目编号。单个配方对象或 GameForge GLB 请通过「导入 JSON 或 GLB」打开。
+
+如需将备份批量生成 GLB，把下载的文件放到项目目录，指定新的输出目录运行以下命令。
+
+```sh
+npm run batch -- gameforge-saved.json output/from-backup
+```
+
 ### 导出图标或找回参数
 
 - 旋转到满意的角度，在导出菜单点击「导出透明 PNG」。程序会按当前视角将完整模型放进 1024 × 1024 像素的画布，即使预览里已经放大到局部也不会裁切。网格、边界、线框和地面投影会自动隐藏。只想要模型时可先关闭「场景底座」。图标导出需要 WebGL 2。
@@ -94,7 +110,7 @@ npm run build
 npm run check:ui
 ```
 
-Node 测试使用 Khronos glTF Validator 校验每个预设的三档精度，通过 Three.js GLTFLoader 重新读取，还覆盖种子复现、参数边界、无效数据、关键词规则、语言匹配和翻译键一致性。界面测试默认使用已安装的 Google Chrome，在独立的 Playwright 离线会话中运行。如已安装 Playwright 的 Chromium，可设置 `GAMEFORGE_BROWSER=chromium`。截图与测试下载保存在 `output/playwright/`。
+Node 测试使用 Khronos glTF Validator 校验每个预设的三档精度，通过 Three.js GLTFLoader 重新读取，还覆盖种子复现、参数边界、无效数据、关键词规则、语言匹配和翻译键一致性。界面测试默认使用已安装的 Google Chrome，在独立的 Playwright 离线会话中运行。如已安装 Playwright 的 Chromium，可设置 `GAMEFORGE_BROWSER=chromium`。测试会下载收藏备份，交给批处理命令生成模型，再连续还原两次，并检查文件无效及模拟存储写入失败的情况。截图与测试下载保存在 `output/playwright/`。
 
 欢迎贡献新预设。在 [recipes.js](src/recipes.js) 定义参数和输入规则，在 [models](src/models) 增加造型并在 [generate.js](src/generate.js) 注册。请同时补全六份翻译、可复现的测试及示例参数，并保持离线可用。
 

@@ -2,6 +2,7 @@ import './style.css'
 import { languages, detectLanguage, translate, exampleType } from './i18n.js'
 import { shell, icon } from './ui.js'
 import { presets, recipe, limits, parsePrompt } from './recipes.js'
+import { backupKiB, savedLimit, recipeKey, restoreBackup } from './library.js'
 import { generate } from './generate.js'
 import { encodeGLB, readRecipe } from './glb.js'
 import { createViewport } from './viewport.js'
@@ -11,18 +12,22 @@ const all = selector => [...document.querySelectorAll(selector)]
 const storageKey = 'gameforge:saved:v1'
 const languageKey = 'gameforge:language'
 let preference = 'auto'
-let saved = []
+let saved = [], savedSource
 try {
   const choice = localStorage.getItem(languageKey)
   if (Object.hasOwn(languages, choice)) preference = choice
-  const items = JSON.parse(localStorage.getItem(storageKey) || '[]')
-  saved = items.map(c => recipe(c.type, c))
+  const source = localStorage.getItem(storageKey)
+  saved = JSON.parse(source ?? '[]').map(c => recipe(c.type, c))
+  savedSource = source
 } catch { /* Storage may be disabled, or contain an older recipe. */ }
 const currentLanguage = () => detectLanguage(navigator.languages, preference, navigator.language)
 let locale = currentLanguage()
 const t = key => translate(locale, key)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-const savedIndex = () => saved.findIndex(item => same(item, asset.config))
+function savedIndex() {
+  const key = recipeKey(asset.config)
+  return saved.findIndex(item => recipeKey(item) === key)
+}
 let asset = generate({type: 'cottage'})
 let view, notice, importId = 0
 const undo = [], redo = []
@@ -46,15 +51,18 @@ function markSaved() {
 }
 
 function persist(items) {
+  const next = JSON.stringify(items)
   try {
-    localStorage.setItem(storageKey, JSON.stringify(items))
-    saved = items
-    markSaved()
-    return true
+    // Do not overwrite unreadable storage or edits made in another tab.
+    if (savedSource === undefined || localStorage.getItem(storageKey) !== savedSource) return false
+    localStorage.setItem(storageKey, next)
   } catch {
-    toast(t('storageError'))
     return false
   }
+  savedSource = next
+  saved = items
+  markSaved()
+  return true
 }
 
 function updateUI() {
@@ -115,13 +123,17 @@ function travel(from, to) {
   apply(config, {home: changed, prompt: changed, record: false})
 }
 
-function download(data, ext, mime, config = asset.config) {
+function downloadFile(data, filename, mime) {
   const link = document.createElement('a')
-  link.download = `gameforge-${config.type}-${config.seed}.${ext}`
+  link.download = filename
   link.href = URL.createObjectURL(new Blob([data], {type: mime}))
-  link.click()
-  toast(t({glb: 'download', json: 'jsonDownload', png: 'pngDownload'}[ext]))
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  link.click()
+}
+
+function download(data, ext, mime, config = asset.config) {
+  downloadFile(data, `gameforge-${config.type}-${config.seed}.${ext}`, mime)
+  toast(t({glb: 'download', json: 'jsonDownload', png: 'pngDownload'}[ext]))
 }
 
 function dialog(title, content) {
@@ -130,26 +142,85 @@ function dialog(title, content) {
   if (!$('dialog').open) $('dialog').showModal()
 }
 
+function libraryText(key, counts = {}) {
+  const values = {limit: savedLimit, size: backupKiB, count: saved.length, ...counts}
+  return t(key).replace(/{(limit|size|count|added|skipped|index)}/g, (_, field) => values[field])
+}
+
 function library() {
-  const title = t('saved')
-  if (!saved.length) {
-    dialog(title, `<p>${t('empty')}</p>`)
-    return
+  dialog(t('saved'), `
+    <div class="backup-actions">
+      <button id="backup">${icon('Download')}${t('backup')}</button>
+      <button id="restore" aria-describedby="backup-hint">${icon('Upload')}${t('restore')}</button>
+      <input id="backup-file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="backup-hint">${libraryText('backupHint')}</p>
+    <div id="backup-result" role="status" aria-live="polite"></div>
+    <div id="saved-list"></div>`)
+
+  const result = $('#backup-result')
+  const fileInput = $('#backup-file')
+  const restore = $('#restore')
+  const backup = $('#backup')
+  const list = $('#saved-list')
+  function report(message, error = false) {
+    result.textContent = message
+    result.classList.toggle('failed', error)
+    $('#dialog-body').scrollTop = 0
   }
-  dialog(title, saved.map((c, i) => `
-    <div class="saved">
-      <button data-load="${i}">${icon('Box')}${t(c.type)} · #${c.seed}
-        <span>${c.height} m</span>${c.colors.map(x=>`<b style="background:${x}"></b>`).join('')}
-      </button>
-      <button class="icon" data-remove="${i}" aria-label="${t('remove')}">${icon('Trash2')}</button>
-    </div>`).join(''))
-  all('[data-load]').forEach(el => el.onclick = () => {
-    apply(saved[+el.dataset.load], {home: true, prompt: true})
-    $('dialog').close()
-  })
-  all('[data-remove]').forEach(el => el.onclick = () => {
-    if (persist(saved.filter((_, i) => i !== +el.dataset.remove))) library()
-  })
+  function renderSaved() {
+    $('#dialog-title').textContent = t('saved') + ' · ' + saved.length
+    backup.disabled = !saved.length
+    list.innerHTML = saved.length ? saved.map((c, i) => `
+      <div class="saved">
+        <button data-load="${i}">${icon('Box')}<span>${t(c.type)} · #${c.seed}</span>
+          <small>${c.height} m</small>
+          <span class="saved-colors">${c.colors.map(x=>`<b style="background:${x}"></b>`).join('')}</span>
+        </button>
+        <button class="icon" data-remove="${i}" aria-label="${t('remove')} · ${t(c.type)} #${c.seed}">${icon('Trash2')}</button>
+      </div>`).join('') : `<p>${t('empty')}</p>`
+  }
+  renderSaved()
+  if (savedSource === undefined) report(t('storageError'), true)
+
+  list.onclick = event => {
+    const button = event.target.closest('button')
+    if (!button || restore.disabled) return
+    if (button.hasAttribute('data-load')) {
+      apply(saved[+button.dataset.load], {home: true, prompt: true})
+      $('dialog').close()
+    } else if (persist(saved.filter((_, i) => i !== +button.dataset.remove))) {
+      result.textContent = ''
+      renderSaved()
+    } else report(t('storageError'), true)
+  }
+  backup.onclick = () => {
+    try {
+      downloadFile(JSON.stringify(saved, null, 2), 'gameforge-saved.json', 'application/json')
+      report(libraryText('backupStarted'))
+    } catch {
+      report(t('backupFailed'), true)
+    }
+  }
+  restore.onclick = () => fileInput.click()
+  fileInput.onchange = async () => {
+    const [file] = fileInput.files
+    if (!file || restore.disabled) return
+    fileInput.value = ''
+    restore.disabled = backup.disabled = true
+    report(t('backupReading'))
+    const merge = await restoreBackup(file, saved)
+    // Closing or replacing the dialog cancels any pending file read.
+    if (!fileInput.isConnected || !$('dialog').open) return
+    restore.disabled = false
+    backup.disabled = !saved.length
+    if (merge.error) return report(libraryText(merge.error, merge), true)
+    if (merge.added) {
+      if (!persist(merge.items)) return report(t('storageError'), true)
+      renderSaved()
+    }
+    report(libraryText('backupResult', merge))
+  }
 }
 
 function help() {
@@ -159,7 +230,8 @@ function help() {
     <p>${t('guideExample')}</p>
     <h3>${t('guideView')}</h3>
     <p>${t('guideControls')}</p>
-    <p>${t('guideExport')}</p>`)
+    <p>${t('guideExport')}</p>
+    <p>${t('guideSaved')}</p>`)
 }
 
 function init() {
@@ -245,9 +317,10 @@ function init() {
   })
   $('#save').onclick = () => {
     const i = savedIndex()
-    if (i >= 0) {
-      if (persist(saved.filter((_, j) => j !== i))) toast(t('removed'))
-    } else if (persist([asset.config, ...saved])) toast(t('savedHere'))
+    if (i < 0 && saved.length >= savedLimit) return toast(libraryText('savedLimit'))
+    const items = i < 0 ? [asset.config, ...saved] : saved.filter((_, j) => j !== i)
+    if (persist(items)) toast(i < 0 ? t('savedHere') : t('removed'))
+    else toast(t('storageError'))
   }
   $('#library').onclick = library
   $('#languageName').textContent = languages[locale]
