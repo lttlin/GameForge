@@ -5,6 +5,7 @@
   "saved": "Recursos guardados",
   "library": "Guardados",
   "language": "Idioma",
+  "autoLanguage": "Usar idioma del navegador",
   "help": "Ayuda",
   "export": "Exportar GLB",
   "more": "Más opciones",

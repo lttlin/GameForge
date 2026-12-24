@@ -5,6 +5,7 @@
   "saved": "保存済みのアセット",
   "library": "保存済み",
   "language": "言語",
+  "autoLanguage": "ブラウザーに合わせる",
   "help": "ヘルプ",
   "export": "GLB 出力",
   "more": "その他の操作",

@@ -5,6 +5,7 @@
   "saved": "Saved assets",
   "library": "Saved",
   "language": "Language",
+  "autoLanguage": "Follow browser",
   "help": "Help",
   "export": "Export GLB",
   "more": "More options",

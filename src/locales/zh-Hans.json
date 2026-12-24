@@ -5,6 +5,7 @@
   "saved": "本地收藏",
   "library": "本地收藏",
   "language": "界面语言",
+  "autoLanguage": "跟随浏览器",
   "help": "使用帮助",
   "export": "导出 GLB",
   "more": "更多选项",

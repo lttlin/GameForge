@@ -276,8 +276,10 @@ dialog h3 { font-size: 15px; margin-top: 18px; }
 .lang { display: flex; align-items: center; position: relative; color: #d2d3da; }
 .lang svg { pointer-events: none; position: absolute; left: 7px; }
 .lang svg:last-child { left: auto; right: 4px; width: 13px; }
-#lang { cursor: pointer; color: inherit; background: transparent; font: inherit; border: none; padding: 0 19px 0 32px; height: 34px; appearance: none; border-radius: 7px; }
-#lang:hover { background: #ffffff0d; }
+.lang { padding: 0 19px 0 32px; height: 34px; border-radius: 7px; }
+.lang:hover { background: #ffffff0d; }
+.lang:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+#lang { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0; }
 #lang option { background: #232429; }
 #input-hint { display: block; color: var(--muted); font-size: 11px; margin-top: 7px; }
 #generate { margin-top: 10px; }
@@ -289,7 +291,7 @@ dialog h3 { font-size: 15px; margin-top: 18px; }
   #generate { margin-top: 0; }
   .lang svg { display: none; }
   .lang svg:last-child { display: block; }
-  #lang { padding: 0 17px 0 4px; width: 77px; font-size: 12px; }
+  .lang { padding: 0 17px 0 4px; width: 77px; font-size: 12px; }
 }
 @media (max-width: 425px) {
   #export { font-size: 0; padding: 0 9px; gap: 0; }

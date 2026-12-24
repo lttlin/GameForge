@@ -5,6 +5,7 @@
   "saved": "저장된 에셋",
   "library": "보관함",
   "language": "언어",
+  "autoLanguage": "브라우저 언어 사용",
   "help": "도움말",
   "export": "GLB 내보내기",
   "more": "더 보기",

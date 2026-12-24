@@ -28,6 +28,8 @@ Open [127.0.0.1:4312](http://127.0.0.1:4312). The first install fetches the lock
 
 The interface includes English, 简体中文, 繁體中文, 日本語, 한국어 and Español. On first use, the app takes the first supported browser language and falls back to English. Chinese script tags take precedence over region. TW, HK and MO select Traditional Chinese by default. The language menu saves your choice in local storage. Each language has an independent [translation file](src/locales), with English as the fallback for missing keys.
 
+Choose **Follow browser** to clear the manual override. The interface and built-in examples then follow browser language changes. A custom description and the current model stay in place.
+
 All 36 localized example descriptions work as written. **Custom keywords work in all six interface languages, regardless of the selected language.** Generation starts from preset defaults. Supported modifiers include colors, a height in metres, tall/short, wide/slim, simple/detailed, no base and seed. A color word changes the first swatch. Unknown modifiers are ignored. An unknown subject leaves the current model unchanged. This is a deterministic rule parser.
 
 These prompts produce the same blue cottage. Full-width digits and Spanish decimal commas also work.

@@ -1,5 +1,5 @@
 import './style.css'
-import { detectLanguage, translate, exampleType } from './i18n.js'
+import { languages, detectLanguage, translate, exampleType } from './i18n.js'
 import { shell, icon } from './ui.js'
 import { presets, recipe, limits, parsePrompt } from './recipes.js'
 import { generate } from './generate.js'
@@ -9,13 +9,17 @@ import { createViewport } from './viewport.js'
 const $ = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
 const storageKey = 'gameforge:saved:v1'
-let locale = detectLanguage(navigator.languages)
+const languageKey = 'gameforge:language'
+let preference = 'auto'
 let saved = []
 try {
-  locale = detectLanguage(navigator.languages, localStorage.getItem('gameforge:language'))
+  const choice = localStorage.getItem(languageKey)
+  if (Object.hasOwn(languages, choice)) preference = choice
   const items = JSON.parse(localStorage.getItem(storageKey) || '[]')
   saved = items.map(c => recipe(c.type, c))
 } catch { /* Storage may be disabled, or contain an older recipe. */ }
+const currentLanguage = () => detectLanguage(navigator.languages, preference, navigator.language)
+let locale = currentLanguage()
 const t = key => translate(locale, key)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const savedIndex = () => saved.findIndex(item => same(item, asset.config))
@@ -245,11 +249,16 @@ function init() {
     } else if (persist([asset.config, ...saved])) toast(t('savedHere'))
   }
   $('#library').onclick = library
-  $('#lang').value = locale
+  $('#languageName').textContent = languages[locale]
+  $('#lang').value = preference
   $('#lang').onchange = event => {
-    locale = event.target.value
-    try { localStorage.setItem('gameforge:language', locale) } catch { /* session only */ }
-    init()
+    preference = event.target.value
+    try {
+      if (preference === 'auto') localStorage.removeItem(languageKey)
+      else localStorage.setItem(languageKey, preference)
+    } catch { /* Session only */ }
+    refreshLanguage()
+    $('#lang').focus()
   }
   $('#help').onclick = help
   $('#checks').onclick = () => {
@@ -301,6 +310,13 @@ function init() {
   updateUI()
 }
 
+function refreshLanguage() {
+  const next = currentLanguage()
+  if (next === locale) return
+  locale = next
+  init()
+}
+window.addEventListener('languagechange', refreshLanguage)
 document.addEventListener('click', e => {
   if (!e.target.closest('#more') && !$('#menu').hidden) $('#more').click()
 })

@@ -5,6 +5,7 @@
   "saved": "本機收藏",
   "library": "本機收藏",
   "language": "介面語言",
+  "autoLanguage": "跟隨瀏覽器",
   "help": "使用說明",
   "export": "匯出 GLB",
   "more": "更多選項",

@@ -12,11 +12,11 @@ export const languages = {
 }
 export const messages = { en, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ja, ko, es }
 
-export function detectLanguage(preferences = [], manual = null) {
+export function detectLanguage(preferences = [], manual = null, fallback = '') {
   if (Object.hasOwn(languages, manual)) return manual
-  for (const tag of preferences) {
+  for (const tag of [...preferences, fallback]) {
     if (typeof tag !== 'string') continue
-    const [lang, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-')
+    const [lang, ...parts] = tag.trim().toLowerCase().replaceAll('_', '-').split('-')
     if (lang === 'zh') {
       if (parts.includes('hant')) return 'zh-Hant'
       if (parts.includes('hans')) return 'zh-Hans'

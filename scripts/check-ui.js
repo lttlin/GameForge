@@ -29,9 +29,9 @@ async function open(locale, preferences) {
   return page
 }
 
-async function checkLanguage(page, lang) {
+async function checkLanguage(page, lang, preference = lang) {
   assert.equal(await page.getAttribute('html','lang'), lang)
-  assert.equal(await page.inputValue('#lang'), lang)
+  assert.equal(await page.inputValue('#lang'), preference)
   assert.equal(await page.textContent('#export'), messages[lang].export)
 }
 
@@ -65,7 +65,7 @@ async function run() {
     ['de-DE','zh-Hans',['fr-FR','zh-Hans','zh-Hant']], ['de-DE','es',['de-DE','es-AR','ja-JP']],
   ]) {
     const p = await open(locale, list)
-    await checkLanguage(p, expected)
+    await checkLanguage(p, expected, 'auto')
     assert.equal(await p.evaluate(() => localStorage.getItem('gameforge:language')), null)
     await p.context().close()
   }
@@ -117,6 +117,13 @@ async function run() {
     await page.setViewportSize({width: 1440, height: 900})
   }
   console.log('All six UI languages, 36 examples, manual preference reload and mobile layouts OK')
+  await page.fill('#prompt', 'An unfinished model description')
+  const seed = await value('#seed')
+  await page.selectOption('#lang', 'auto')
+  await checkLanguage(page, 'en', 'auto')
+  assert.equal(await page.evaluate(() => localStorage.getItem('gameforge:language')), null)
+  assert.equal(await value('#prompt'), 'An unfinished model description')
+  assert.equal(await value('#seed'), seed)
   await page.selectOption('#lang','en')
   await page.reload()
   await checkLanguage(page, 'en')

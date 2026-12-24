@@ -44,8 +44,9 @@ export function shell(t) {
       ${button('redo','Redo2',t('redo'))}
     </div>
     <button id="library" title="${t('saved')}" aria-label="${t('saved')}">${icon('Library')}<span>${t('library')}</span></button>
-    <label class="lang">${icon('Globe')}
+    <label class="lang">${icon('Globe')}<span id="languageName"></span>
       <select id="lang" aria-label="${t('language')}">
+        <option value="auto">${t('autoLanguage')}</option>
         ${Object.entries(languages).map(([code, name]) => `<option value="${code}" lang="${code}">${name}</option>`).join('')}
       </select>${icon('ChevronDown')}
     </label>
