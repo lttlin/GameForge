@@ -1,5 +1,7 @@
 # GameForge 游戏资产生成工坊
 
+**[在线试用 ↗](https://lttlin.github.io/GameForge/)** · [上手示例](https://lttlin.github.io/zh/tools/gameforge/) · [全部工具](https://lttlin.github.io/zh/)
+
 [English](README.md) · [MIT 许可证](LICENSE)
 
 在本地制作低多边形游戏场景资产。选取六种原创预设之一，调整轮廓和配色，再导出独立的 GLB 模型或透明背景的 PNG 图标。浏览器与命令行批处理共用一套参数化几何生成器。运行时无需账号、密钥、云端模型或素材下载。

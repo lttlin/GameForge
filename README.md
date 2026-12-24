@@ -1,5 +1,7 @@
 # GameForge
 
+**[Live demo ↗](https://lttlin.github.io/GameForge/)** · [Quick guide](https://lttlin.github.io/tools/gameforge/) · [All tools](https://lttlin.github.io/)
+
 [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
 Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB or a transparent PNG icon. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
