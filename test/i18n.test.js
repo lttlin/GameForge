@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { presets } from '../src/recipes.js'
+import { presets, parsePrompt } from '../src/recipes.js'
 import { languages, messages, detectLanguage, exampleType, translate } from '../src/i18n.js'
 
 test('all six locales contain the same non-empty keys, including every control and preset', async () => {
@@ -14,6 +14,9 @@ test('all six locales contain the same non-empty keys, including every control a
     for (const [type,p] of Object.entries(presets)) {
       for (const key of [type, p.shape[3], ...p.labels]) assert.ok(strings[key])
       assert.equal(exampleType(strings[type + 'Example']), type)
+      // Editing a translated example should not require an exact phrase match.
+      assert.equal(parsePrompt(strings[type])?.type, type)
+      assert.equal(parsePrompt(strings[type + 'Example'] + ' seed 9')?.type, type)
     }
   }
   for (const file of ['main','ui']) {

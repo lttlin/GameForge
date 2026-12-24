@@ -93,3 +93,23 @@ test('example recipes are usable', async () => {
     for (const config of [inputs].flat()) assert.ok(generate(config).stats.triangles > 0)
   }
 })
+
+test('Japanese, Korean and Spanish modifiers match the same recipe across languages', () => {
+  for (const descriptions of [
+    ['blue cottage 6 m detailed seed 42', '青い小屋 ６メートル 精密 シード：４２',
+      '파란 오두막 6미터 정교하게 시드 42', 'CABAÑA azul de 6 metros detallada semilla 42'],
+    ['wide red tower 8.5 m no base', '幅広の赤い塔 ８．５ｍ 台座なし',
+      '넓은 빨간 탑 8.5미터 받침대 없이', 'torre roja ancha de 8,5 metros sin base'],
+    ['simple small green pine', '簡単な小さい緑の松', '단순한 작은 초록 소나무', 'pino pequeño verde sencillo'],
+    ['tall slim purple crystal seed 0', '高い細い紫の水晶 シード0', '높은 좁은 보라색 수정 시드0', 'cristal alto estrecho morado semilla 0'],
+    ['white rock', '白い岩', '흰색 바위', 'roca blanca'],
+    ['yellow maple', '黄色のカエデ', '노란 단풍나무', 'arce amarillo'],
+  ]) {
+    const expected = parsePrompt(descriptions[0])
+    assert.ok(expected)
+    for (const phrase of descriptions.slice(1)) assert.deepEqual(parsePrompt(phrase), expected, phrase)
+  }
+  assert.equal(parsePrompt('espinos y retorcer'), null)
+  assert.equal(parsePrompt('caban\u0303a 23,9 metros').height, 20)
+  assert.equal(parsePrompt('모르는 대상'), null)
+})

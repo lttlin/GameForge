@@ -92,6 +92,20 @@ async function run() {
       assert.equal(await name(), messages[lang][type])
       assert.ok(await page.isHidden('#error'))
     }
+    const custom = {
+      en: 'blue cottage 6 m detailed seed 42',
+      'zh-Hans': '蓝色木屋 6 米 精细 种子 42',
+      'zh-Hant': '藍色木屋 6 公尺 精細 種子 42',
+      ja: '青い小屋 ６メートル 精密 シード４２',
+      ko: '파란 오두막 6미터 정교하게 시드 42',
+      es: 'cabaña azul de 6 metros detallada semilla 42',
+    }
+    await page.fill('#prompt', custom[lang])
+    await click('#generate')
+    assert.equal(await name(), messages[lang].cottage)
+    assert.equal(await value('#height'), '6')
+    assert.equal(await value('#seed'), '42')
+    assert.equal(await value('#color0'), '#477bb1')
     await click('[data-type=cottage]')
     await page.reload()
     await page.setViewportSize({width: 375, height: 812})
