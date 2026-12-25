@@ -10,6 +10,9 @@
   "export": "匯出 GLB",
   "more": "更多選項",
   "png": "匯出透明 PNG",
+  "sprites": "八方向精靈圖",
+  "spritesSize": "PNG · 4 × 2 · 每格 256 × 256 像素",
+  "spritesDownload": "已開始下載八方向精靈圖",
   "pngDownload": "已開始下載 PNG",
   "pngError": "無法儲存 PNG，請檢查 WebGL 2 後再試。",
   "json": "下載參數 JSON",
@@ -32,7 +35,7 @@
   "exit": "退出放大",
   "drag": "拖曳旋轉",
   "scroll": "滾輪縮放",
-  "unavailable": "請啟用 WebGL 2 以顯示預覽。仍可編輯參數並匯出模型。",
+  "unavailable": "預覽和匯出 PNG 需要 WebGL 2。仍可編輯參數、匯出 GLB 和 JSON。",
   "parameters": "參數設定",
   "reset": "還原預設參數",
   "seed": "隨機種子",
@@ -123,5 +126,6 @@
   "guideExample": "試試「藍色木屋 6 米 精細 種子 42」或「tall pine without a base」。顏色會修改第一個色塊，點選色塊可單獨調色。",
   "guideView": "檢視與匯出",
   "guideControls": "拖曳旋轉，滾輪或雙指縮放。底部工具可切換格線、線框、邊界框與自動旋轉。按 Esc 離開放大預覽。",
+  "guideSprites": "透明精靈圖從目前視角開始，先讀上排，再讀下排，每排由左至右。相機每格繞模型旋轉 45°，俯仰角、比例和光照保持一致。",
   "guideExport": "GLB 包含頂點色及可選底座。原點為邊界框底面中心，尺寸依 X × Y × Z 排列。收藏僅存於本機瀏覽器，可透過匯出選單備份參數 JSON。可依目前視角匯出透明 PNG，也能開啟 GameForge 匯出的 GLB 還原參數。"
 }

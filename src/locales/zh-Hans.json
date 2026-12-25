@@ -10,6 +10,9 @@
   "export": "导出 GLB",
   "more": "更多选项",
   "png": "导出透明 PNG",
+  "sprites": "八方向精灵图",
+  "spritesSize": "PNG · 4 × 2 · 每帧 256 × 256 像素",
+  "spritesDownload": "已开始下载八方向精灵图",
   "pngDownload": "已开始下载 PNG",
   "pngError": "无法保存 PNG，请检查 WebGL 2 后重试。",
   "json": "下载参数 JSON",
@@ -32,7 +35,7 @@
   "exit": "退出放大",
   "drag": "拖动旋转",
   "scroll": "滚轮缩放",
-  "unavailable": "无法启动 3D 预览，请启用 WebGL 2。仍可编辑参数和导出模型。",
+  "unavailable": "预览和导出 PNG 需要 WebGL 2。仍可编辑参数、导出 GLB 和 JSON。",
   "parameters": "参数设置",
   "reset": "恢复预设参数",
   "seed": "随机种子",
@@ -123,5 +126,6 @@
   "guideExample": "试试「蓝色木屋 6 米 精细 种子 42」或「tall pine without a base」。颜色会修改第一个色块，点击色块可单独调色。",
   "guideView": "视图与导出",
   "guideControls": "拖动旋转，滚轮或双指缩放。底部工具可切换网格、线框、包围盒和自动旋转。按 Esc 离开放大预览。",
+  "guideSprites": "透明精灵图从当前视角开始，先读上排，再读下排，每排从左到右。相机每帧绕模型旋转 45°，俯仰角、比例和光照保持一致。",
   "guideExport": "GLB 含顶点色和可选底座。原点为包围盒底面中心，尺寸按 X × Y × Z 排列。收藏仅存于本机浏览器，可通过导出菜单备份参数 JSON。可按当前视角导出透明 PNG，也能打开 GameForge 导出的 GLB 恢复参数。"
 }

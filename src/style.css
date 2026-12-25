@@ -52,7 +52,9 @@ header button { font-size: 13px; }
   position: absolute; right: 0; top: 44px; min-width: 195px; width: max-content; max-width: calc(100vw - 28px); padding: 5px; border-radius: 10px;
   background: #27282e; box-shadow: 0 12px 36px #0006; border: 1px solid #ffffff19;
 }
-#menu button { width: 100%; justify-content: start; }
+#menu button { display: flex; width: 100%; justify-content: start; text-align: left; }
+#sprites { height: auto; padding-block: 6px; }
+#sprites small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
 main { display: grid; grid-template-columns: var(--side) minmax(0,1fr) var(--side); }
 aside { background: var(--panel); overflow: auto; scrollbar-width: thin; scrollbar-color: #44464d transparent; }
 .left { border-right: 1px solid var(--line); }
@@ -200,7 +202,7 @@ dialog h3 { font-size: 15px; margin-top: 18px; }
 .saved .icon { flex-shrink: 0; }
 .saved b { width: 12px; height: 12px; border-radius: 4px; }
 #toast, #unavailable { padding: 10px 18px; font-size: 13px; color: white; background: #393b44; border-radius: 9px; }
-#toast { top: 80px; box-shadow: 0 8px 33px #0004; z-index: 9; animation: appear .2s ease-out; }
+#toast { pointer-events: none; top: 80px; box-shadow: 0 8px 33px #0004; z-index: 9; animation: appear .2s ease-out; }
 #unavailable { position: absolute; top: 40%; margin: 20px; }
 @keyframes appear { from { opacity: 0; margin-top: -6px; } }
 @media (max-height: 815px) {

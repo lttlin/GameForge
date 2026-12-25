@@ -162,14 +162,26 @@ function travel(from, to) {
 function downloadFile(data, filename, mime) {
   const link = document.createElement('a')
   link.download = filename
-  link.href = URL.createObjectURL(new Blob([data], {type: mime}))
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-  link.click()
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type: mime}))
+  try {
+    link.href = url
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+  } catch (error) {
+    URL.revokeObjectURL(url)
+    throw error
+  }
 }
 
-function download(data, ext, mime, config = asset.config) {
-  downloadFile(data, `gameforge-${config.type}-${config.seed}.${ext}`, mime)
-  toast(t({glb: 'download', json: 'jsonDownload', png: 'pngDownload'}[ext]))
+function download(data, format, config = asset.config) {
+  const [suffix, mime, message] = {
+    glb: ['.glb', 'model/gltf-binary', 'download'],
+    json: ['.json', 'application/json', 'jsonDownload'],
+    png: ['.png', 'image/png', 'pngDownload'],
+    sprites: ['-sprites.png', 'image/png', 'spritesDownload'],
+  }[format]
+  downloadFile(data, `gameforge-${config.type}-${config.seed}${suffix}`, mime)
+  toast(t(message))
 }
 
 function dialog(title, content) {
@@ -281,6 +293,7 @@ function help() {
     <h3>${t('guideView')}</h3>
     <p>${t('guideControls')}</p>
     <p>${t('guideExport')}</p>
+    <p>${t('guideSprites')}</p>
     <p>${t('guideSaved')}</p>`)
 }
 
@@ -306,7 +319,7 @@ function init() {
   if (!view) {
     $('#unavailable').hidden = false
     $('#tools').hidden = true
-    $('#png').disabled = true
+    $('#png').disabled = $('#sprites').disabled = true
     $('.axis').style.display = 'none'
   }
   const prompt = $('#prompt')
@@ -414,18 +427,19 @@ function init() {
     $('#menu').hidden = !$('#menu').hidden
     $('#more').setAttribute('aria-expanded', !$('#menu').hidden)
   }
-  $('#export').onclick = () => download(encodeGLB(asset), 'glb', 'model/gltf-binary')
-  $('#png').onclick = async () => {
+  $('#export').onclick = () => download(encodeGLB(asset), 'glb')
+  $('#png').onclick = $('#sprites').onclick = async event => {
+    const format = event.currentTarget.id
     const { config } = asset
     try {
-      const png = await view.exportIcon()
+      const png = await view.exportPng(format === 'sprites')
       if (!png) throw Error('PNG encoding failed')
-      download(png, 'png', 'image/png', config)
+      download(png, format, config)
     } catch {
       toast(t('pngError'))
     }
   }
-  $('#json').onclick = () => download(JSON.stringify(asset.config, null, 2), 'json', 'application/json')
+  $('#json').onclick = () => download(JSON.stringify(asset.config, null, 2), 'json')
   $('#import').onclick = () => $('#file').click()
   $('#file').onchange = async e => {
     const file = e.target.files[0]

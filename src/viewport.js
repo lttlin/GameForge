@@ -6,7 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { generate } from './generate.js'
 import { presets } from './recipes.js'
-import { iconCamera } from './framing.js'
+import { iconCamera, spriteCameras } from './framing.js'
 
 function floorGrid() {
   const vertices = [], colors = []
@@ -177,9 +177,13 @@ export function createViewport(canvas, axis) {
   new ResizeObserver(resize).observe(canvas)
   controls.addEventListener('change', draw)
   let animation
-  function exportIcon() {
+  function exportPng(sheet) {
     if (renderer.getContext().isContextLost()) throw Error('WebGL unavailable')
-    const shot = iconCamera(model.geometry, camera)
+    const shots = sheet ? spriteCameras(model.geometry, camera) : [iconCamera(model.geometry, camera)]
+    const columns = sheet ? 4 : 1
+    const rows = shots.length / columns
+    const size = sheet ? 256 : 1024
+    const autoClear = renderer.autoClear
     const ratio = renderer.getPixelRatio()
     const helpers = [grid, floor, bounds]
     const visible = helpers.map(item => item.visible)
@@ -187,14 +191,25 @@ export function createViewport(canvas, axis) {
     try {
       for (const item of helpers) item.visible = false
       mat.wireframe = false
-      renderer.setDrawingBufferSize(1024, 1024, 1)
-      renderer.render(scene, shot)
+      // Draw directly into disjoint regions of the existing buffer. Clear
+      // only once so later frames leave earlier ones intact.
+      renderer.setDrawingBufferSize(columns * size, rows * size, 1)
+      renderer.autoClear = false
+      renderer.clear()
+      for (const [i, shot] of shots.entries()) {
+        // WebGL counts rows from the bottom. The first PNG frame is top left.
+        const row = rows - 1 - Math.floor(i / columns)
+        renderer.setViewport((i % columns) * size, row * size, size, size)
+        renderer.render(scene, shot)
+      }
+      if (renderer.getContext().isContextLost()) throw Error('WebGL unavailable')
       // toBlob captures the pixels immediately. Restore the live scene before
       // the next animation frame even if the encoder takes longer.
       return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
     } finally {
       helpers.forEach((item, i) => { item.visible = visible[i] })
       mat.wireframe = wireframe
+      renderer.autoClear = autoClear
       renderer.setDrawingBufferSize(width, height, ratio)
       draw()
     }
@@ -206,7 +221,7 @@ export function createViewport(canvas, axis) {
     }
   }
   return {
-    thumbnails, display, reset, exportIcon,
+    thumbnails, display, reset, exportPng,
     toggle(key) {
       if (key === 'spin') {
         controls.autoRotate = !controls.autoRotate

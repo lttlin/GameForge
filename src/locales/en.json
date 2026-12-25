@@ -10,6 +10,9 @@
   "export": "Export GLB",
   "more": "More options",
   "png": "Transparent PNG",
+  "sprites": "8-way sprite sheet",
+  "spritesSize": "PNG · 4 × 2 · 256 × 256 px per frame",
+  "spritesDownload": "Sprite sheet download started",
   "pngDownload": "PNG download started",
   "pngError": "Could not save the PNG. Check WebGL 2 and try again.",
   "json": "Save recipe JSON",
@@ -32,7 +35,7 @@
   "exit": "Exit expanded view",
   "drag": "Drag to orbit",
   "scroll": "Scroll to zoom",
-  "unavailable": "Enable WebGL 2 to see the preview. Editing and export are still available.",
+  "unavailable": "Enable WebGL 2 for the preview and PNG exports. You can still edit models and export GLB or JSON.",
   "parameters": "Parameters",
   "reset": "Restore preset",
   "seed": "Seed",
@@ -123,5 +126,6 @@
   "guideExample": "Try “blue cottage 6 m detailed seed 42” or “高大的松树 无底座”. Color words set the first swatch. Select a swatch to edit it.",
   "guideView": "View and export",
   "guideControls": "Drag to orbit. Scroll or pinch to zoom. The toolbar controls grid, wireframe, bounds and rotation. Esc exits expanded view.",
+  "guideSprites": "The transparent sprite sheet starts at the current view. Read left to right, top row first. The camera moves 45° around the model per frame, keeping the same tilt, scale and lighting.",
   "guideExport": "GLB includes vertex colors and optional terrain. The pivot is bottom center. Dimensions are X × Y × Z. Bookmarks stay in this browser. Back up recipes as JSON via the export menu. Save a transparent PNG from the current angle, or reopen a GameForge GLB to restore its recipe."
 }

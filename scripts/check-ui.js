@@ -55,8 +55,9 @@ async function checkLayout(page, name) {
   assert.deepEqual(overlaps, [], 'Layout overflow ' + name + ': ' + overlaps.join(', '))
 }
 
-async function download(page, selector, file) {
+async function download(page, selector, file, expectedName) {
   const [result] = await Promise.all([page.waitForEvent('download'), page.click(selector)])
+  if (expectedName) assert.equal(result.suggestedFilename(), expectedName)
   if (selector === '#backup') assert.equal(result.suggestedFilename(), 'gameforge-saved.json')
   if (selector === '#png') assert.match(result.suggestedFilename(), /^gameforge-[a-z]+-\d+\.png$/)
   await result.saveAs(output + file)
@@ -68,31 +69,168 @@ async function saveIcon(page, filename) {
   const png = await download(page, '#png', filename + '.png')
   assert.equal(png.toString('ascii',1,4), 'PNG')
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [1024,1024])
-  const bounds = await page.evaluate(async data => {
-    const image = new Image()
-    image.src = 'data:image/png;base64,' + data
-    await image.decode()
-    const temp = document.createElement('canvas')
-    temp.width = temp.height = 1024
-    const context = temp.getContext('2d')
-    context.drawImage(image,0,0)
-    const pixels = context.getImageData(0,0,1024,1024).data
-    let left = 1024, right = 0, top = 1024, bottom = 0, opaque = 0
-    for (let i=3; i<pixels.length; i+=4) {
-      if (!pixels[i]) continue
-      if (pixels[i] === 255) opaque++
-      const x = (i >> 2) % 1024, y = i >> 12
-      left = Math.min(left,x)
-      top = Math.min(top,y)
-      right = Math.max(right,x)
-      bottom = Math.max(bottom,y)
-    }
-    return { left, top, right, bottom, opaque }
-  }, png.toString('base64'))
+  const [bounds] = await measurePng(page, png, 1024)
   assert.ok(bounds.opaque > 10000, filename + ' must contain a solid model')
   assert.ok(Math.abs(Math.min(bounds.left,bounds.top) - 61) <= 4, JSON.stringify(bounds))
   assert.ok(Math.abs(Math.max(bounds.right,bounds.bottom) - 962) <= 4, JSON.stringify(bounds))
   return png
+}
+
+// Browser compositing can change a gradient by one color level between
+// screenshots. Allow that rounding only in the preview, never in downloaded PNGs.
+async function samePreview(page, first, second) {
+  if (first.equals(second)) return true
+  return page.evaluate(async files => {
+    const [a, b] = await Promise.all(files.map(async data => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + data
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      return ctx.getImageData(0, 0, canvas.width, canvas.height)
+    }))
+    return a.width === b.width && a.height === b.height && a.data.every((v, i) => Math.abs(v - b.data[i]) <= 1)
+  }, [first.toString('base64'), second.toString('base64')])
+}
+
+async function measurePng(page, png, size) {
+  return page.evaluate(async ({data, size}) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    const temp = document.createElement('canvas')
+    temp.width = image.width
+    temp.height = image.height
+    const context = temp.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const frames = []
+    for (let y = 0; y < image.height; y += size) {
+      for (let x = 0; x < image.width; x += size) {
+        frames.push(context.getImageData(x, y, size, size).data)
+      }
+    }
+    return frames.map((pixels, index) => {
+      let left = size, right = 0, top = size, bottom = 0, opaque = 0
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (!pixels[i]) continue
+        if (pixels[i] === 255) opaque++
+        const x = (i >> 2) % size, y = Math.floor((i >> 2) / size)
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+        right = Math.max(right, x)
+        bottom = Math.max(bottom, y)
+      }
+      // Compare actual RGBA pixels to every previous cell, including the
+      // opposite direction. File-level differences alone are insufficient.
+      let difference = size * size
+      for (let prior = 0; prior < index; prior++) {
+        let changed = 0
+        const a = new Uint32Array(pixels.buffer), b = new Uint32Array(frames[prior].buffer)
+        for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) changed++
+        difference = Math.min(difference, changed)
+      }
+      return {left, top, right, bottom, opaque, difference}
+    })
+  }, {data: png.toString('base64'), size})
+}
+
+async function saveSheet(page, filename) {
+  const type = await page.getAttribute('[data-type][aria-pressed=true]', 'data-type')
+  const seed = await page.inputValue('#seed')
+  const lang = await page.getAttribute('html', 'lang')
+  await page.click('#more')
+  const png = await download(page, '#sprites', filename + '-sprites.png', `gameforge-${type}-${seed}-sprites.png`)
+  assert.equal(await page.textContent('#toast'), messages[lang].spritesDownload)
+  assert.equal(png.toString('ascii', 1, 4), 'PNG')
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1024, 512])
+  const frames = await measurePng(page, png, 256)
+  assert.equal(frames.length, 8)
+  let margin = 256
+  for (const [i, f] of frames.entries()) {
+    assert.ok(f.opaque > 1000, filename + ' empty frame ' + i)
+    assert.ok(f.difference > 500, filename + ' repeated frame ' + i)
+    margin = Math.min(margin, f.left, f.top, 255 - f.right, 255 - f.bottom)
+  }
+  assert.ok(margin >= 14 && margin <= 18, filename + ' margin ' + margin)
+  return png
+}
+
+async function checkSheetFailure(page) {
+  const state = () => page.evaluate(() => ({
+    ui: ['#seed', '#prompt', '#undo', '#redo', '#save', '#grid', '#wire', '#bounds', '#spin'].map(selector => {
+      const el = document.querySelector(selector)
+      return [el.value, el.disabled, el.getAttribute('aria-pressed')]
+    }),
+    saved: localStorage.getItem('gameforge:saved:v1'),
+    camera: document.querySelector('.axis').innerHTML,
+    viewport: Array.from(document.querySelector('canvas').getContext('webgl2').getParameter(WebGL2RenderingContext.VIEWPORT)),
+  }))
+  const before = await state()
+  for (const failure of ['render', 'encode', 'download']) {
+    await page.evaluate(failure => {
+      document.querySelector('#toast').textContent = ''
+      const canvas = document.querySelector('canvas')
+      if (failure === 'render') {
+        const gl = canvas.getContext('webgl2')
+        const viewport = gl.viewport
+        let frame = 0
+        gl.viewport = function (x, y, w, h) {
+          if (w === 256 && h === 256 && ++frame === 4) {
+            delete gl.viewport
+            throw Error('Simulated mid-sheet failure')
+          }
+          return viewport.call(this, x, y, w, h)
+        }
+      } else if (failure === 'encode') {
+        canvas.toBlob = callback => { delete canvas.toBlob; callback(null) }
+      } else {
+        const click = HTMLAnchorElement.prototype.click
+        HTMLAnchorElement.prototype.click = function () {
+          HTMLAnchorElement.prototype.click = click
+          window.failedUrl = this.href
+          throw Error('Simulated download failure')
+        }
+        const revoke = URL.revokeObjectURL
+        URL.revokeObjectURL = url => {
+          revoke(url)
+          if (url === window.failedUrl) {
+            delete window.failedUrl
+            URL.revokeObjectURL = revoke
+          }
+        }
+      }
+    }, failure)
+    await page.click('#more')
+    await page.click('#sprites')
+    await page.waitForFunction(msg => document.querySelector('#toast').textContent === msg, messages.en.pngError)
+    assert.ok(await page.evaluate(() => !window.failedUrl))
+    assert.deepEqual(await state(), before)
+  }
+}
+
+// Complete the original encode only after switching models and exporting again.
+async function checkDelayedSheet(page, expected) {
+  const seed = await page.inputValue('#seed')
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    canvas.toBlob = (callback, type) => {
+      delete canvas.toBlob
+      canvas.toBlob(blob => { window.finishSheet = () => callback(blob) }, type)
+    }
+  })
+  await page.click('#more')
+  await page.click('#sprites')
+  await page.waitForFunction(() => !!window.finishSheet)
+  await page.click('[data-type=tower]')
+  assert.ok(!expected.equals(await saveSheet(page, 'next-model')))
+  const [first] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.finishSheet())])
+  assert.equal(first.suggestedFilename(), `gameforge-maple-${seed}-sprites.png`)
+  await first.saveAs(output + 'delayed-sprites.png')
+  assert.ok(expected.equals(await readFile(output + 'delayed-sprites.png')))
+  assert.equal(await page.getAttribute('[data-type=tower]', 'aria-pressed'), 'true')
 }
 
 async function checkBatch(file, configs) {
@@ -375,9 +513,15 @@ async function run() {
     await checkLayout(page, 'mobile-' + lang)
     await click('#more')
     assert.equal(await page.textContent('#png'), messages[lang].png)
+    assert.equal(await page.textContent('#sprites small'), messages[lang].spritesSize)
+    assert.ok((await page.textContent('#sprites')).includes(messages[lang].sprites))
+    assert.equal(await page.getAttribute('#sprites','title'), messages[lang].guideSprites)
     assert.equal(await page.textContent('#import'), messages[lang].import)
     assert.ok(await page.locator('#menu').evaluate(el => el.getBoundingClientRect().left >= 0 &&
       el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth))
+    await page.setViewportSize({width: 320, height: 640})
+    assert.ok(await page.locator('#sprites').evaluate(el => el.scrollWidth <= el.clientWidth &&
+      el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth))
     await page.keyboard.press('Escape')
     for (const [width,height] of [[320, 640], [820, 820], [1280, 720]]) {
       await page.setViewportSize({width, height})
@@ -410,28 +554,33 @@ async function run() {
   await checkLanguage(page, 'en')
   const before = await shot()
   const homeIcon = await saveIcon(page, 'home')
-  assert.ok(before.equals(await shot()), 'export must restore the preview')
+  const homeSheet = await saveSheet(page, 'home')
+  assert.ok(await samePreview(page, before, await shot()), 'export must restore the preview')
   await page.mouse.move(610, 421)
   await page.mouse.down()
   await page.mouse.move(802, 492, {steps: 6})
   await page.mouse.up()
   const rotated = await shot()
-  assert.ok(!before.equals(rotated), 'drag must change the rendered canvas')
+  assert.ok(!await samePreview(page, before, rotated), 'drag must change the rendered canvas')
   const turned = await saveIcon(page, 'rotated')
+  const turnedSheet = await saveSheet(page, 'rotated')
+  assert.ok(!homeSheet.equals(turnedSheet), 'sprite sheet must use the current camera')
   assert.ok(!homeIcon.equals(turned), 'current angle is used')
   await page.mouse.move(802,492)
   await page.mouse.wheel(0, -120)
   await page.waitForTimeout(150)
-  assert.ok(!rotated.equals(await shot()), 'zoom must change the rendered canvas')
+  assert.ok(!await samePreview(page, rotated, await shot()), 'zoom must change the rendered canvas')
   await click('#wire')
   await click('#bounds')
   const wireframe = await shot()
   assert.ok(turned.equals(await saveIcon(page,'guides')), 'guides and zoom must not alter the icon')
-  assert.ok(wireframe.equals(await shot()), 'wireframe, bounds and zoom must be restored')
+  assert.ok(turnedSheet.equals(await saveSheet(page, 'guides')), 'guides and zoom must not alter sprites')
+  await checkSheetFailure(page)
+  assert.ok(await samePreview(page, wireframe, await shot()), 'wireframe, bounds and zoom must be restored')
   await click('#wire')
   await click('#bounds')
   await click('#home')
-  assert.ok(before.equals(await shot()), 'home restores both zoom and angle')
+  assert.ok(await samePreview(page, before, await shot()), 'home restores both zoom and angle')
   for (const key of ['wire','grid','bounds','spin']) {
     const pressed = await page.getAttribute('#' + key, 'aria-pressed')
     await click('#' + key)
@@ -501,6 +650,7 @@ async function run() {
   for (const type of Object.keys(presets)) {
     await click('[data-type=' + type + ']')
     await saveIcon(page, type)
+    await saveSheet(page, type)
   }
   const retina = await open('zh-CN', null, 2)
   await retina.setViewportSize({width:375, height:812})
@@ -511,13 +661,16 @@ async function run() {
   const dimensions = await size()
   assert.equal(dimensions[0], dimensions[2] * 2)
   const icon = await saveIcon(retina, 'retina')
+  const sheet = await saveSheet(retina, 'retina')
   assert.deepEqual(await size(), dimensions)
   await retina.click('#wire')
   assert.ok(icon.equals(await saveIcon(retina,'retina-solid')))
+  assert.ok(sheet.equals(await saveSheet(retina,'retina-solid')))
   assert.deepEqual(await size(), dimensions)
+  await checkDelayedSheet(retina, sheet)
   await retina.context().close()
   assert.deepEqual(errors, [])
-  console.log('Offline rendering, orbit, zoom, controls, undo, bookmark, transparent PNGs, JSON and GLB recovery OK')
+  console.log('Offline rendering, orbit, zoom, controls, undo, bookmark, transparent icons and 8-way sprites, JSON and GLB recovery OK')
 }
 
 try { await run() } finally { await browser.close() }

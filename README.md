@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
-Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB or a transparent PNG icon. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
+Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB, a transparent PNG icon or an eight-direction sprite sheet. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
 
 ![GameForge showing a timber cabin with a tiled roof, spruce trees and a stone path](docs/studio.png)
 
@@ -41,6 +41,14 @@ To turn the backup into GLBs, put the downloaded file in the project directory a
 ```sh
 npm run batch -- gameforge-saved.json output/from-backup
 ```
+
+### Export an eight-direction sprite sheet
+
+1. Try `blue cottage 6 m detailed seed 42`. Drag to choose the starting angle and tilt. Switch off **Terrain base** if you want just the building.
+2. Open the arrow next to **Export GLB** and choose **8-way sprite sheet**. This downloads `gameforge-cottage-42-sprites.png` for the example. The feature works in the browser and offline HTML with WebGL 2.
+3. Slice the transparent **1024 × 512** PNG into **4 columns × 2 rows** of **256 × 256** pixels with zero offset and spacing. Read left to right, starting at the top left. The top row shows 0°, 45°, 90° and 135° relative to the starting view. The bottom row continues from 180° through 315°.
+
+The camera orbits the model about +Y (from +Z toward +X) at a fixed elevation. All eight frames share one scale, pivot position and lighting setup. Framing fits every angle regardless of preview zoom. Use the same anchor in each cell and disable automatic trimming to keep the model steady. Grid, guides, wireframe and floor shadows are omitted. Exporting leaves the preview and recipe unchanged.
 
 ### Make an icon or reopen a model
 
@@ -110,7 +118,7 @@ npm run build
 npm run check:ui
 ```
 
-The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. It also downloads a backup, runs it through the batch CLI, restores it twice, and checks invalid files and simulated storage failure. Screenshots and test downloads go to `output/playwright/`.
+The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. It decodes the PNGs and checks all eight frames for transparency, distinct views and complete silhouettes. It also downloads a backup, runs it through the batch CLI, restores it twice, and checks invalid files and simulated storage failure. Screenshots and test downloads go to `output/playwright/`.
 
 Contributions are welcome. Define presets and input rules in [recipes.js](src/recipes.js), build shapes in [models](src/models), register them in [generate.js](src/generate.js), and add labels to all six dictionaries. Include a deterministic test and a sample recipe. Keep the runtime offline.
 
