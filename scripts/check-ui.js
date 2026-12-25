@@ -456,6 +456,137 @@ async function checkConcurrentEdits(withoutLocks) {
   console.log('Delayed reads and concurrent edits OK', withoutLocks ? 'without Web Locks' : 'with Web Locks')
 }
 
+async function checkVariants() {
+  const page = await open('en-US')
+  const click = selector => page.click(selector)
+  const key = name => page.keyboard.press(name)
+  const seed = () => page.inputValue('#seed')
+  const selected = () => page.getAttribute('[data-variant][aria-checked=true]', 'data-variant')
+  const focus = () => page.evaluate(() => document.activeElement.id)
+  const show = async (button = '#variants') => {
+    await click(button)
+    await page.waitForSelector('#variant-apply:enabled')
+    const seeds = await page.evaluate(async () => {
+      const cards = [...document.querySelectorAll('[data-variant]')]
+      const images = cards.map(card => card.querySelector('img'))
+      await Promise.all(images.map(img => img.decode()))
+      if (new Set(images.map(img => img.src)).size !== 6) throw Error('Repeated thumbnail')
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 96
+      const ctx = canvas.getContext('2d')
+      for (const img of images) {
+        ctx.clearRect(0, 0, 96, 96)
+        ctx.drawImage(img, 0, 0, 96, 96)
+        const pixels = ctx.getImageData(0, 0, 96, 96).data
+        let opaque = 0
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] === 255) opaque++
+        if (opaque < 100 || opaque > 8100) throw Error('Empty or cropped thumbnail')
+      }
+      return cards.map(card => Number(card.dataset.variant))
+    })
+    assert.equal(await selected(), String(seeds[0]))
+    assert.ok(await page.evaluate(() => document.activeElement.matches('[data-variant][aria-checked=true]')))
+    return seeds
+  }
+  const original = recipe('maple', {seed: 42, width: 145, height: 6, shape: 9, detail: 2,
+    base: false, scatter: 23, colors: ['#3244aa','#ffe033','#224415','#3aa4e1']})
+  await page.setInputFiles('#file', {name: 'tree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original))})
+  await page.waitForFunction(() => document.querySelector('#seed').value === '42')
+  await page.mouse.move(620, 390)
+  await page.mouse.down()
+  await page.mouse.move(750, 415, {steps: 5})
+  await page.mouse.up()
+  await page.mouse.wheel(0, -125)
+  await click('#wire')
+  await click('#bounds')
+  const state = () => page.evaluate(() => [
+    document.querySelector('.axis').innerHTML, localStorage.getItem('gameforge:saved:v1'),
+    ...[...document.querySelectorAll('input, textarea, #tools button, #undo, #redo')].map(el =>
+      [el.value, el.disabled, el.getAttribute('aria-pressed')]),
+  ])
+  const before = await state()
+  const icon = await saveIcon(page, 'variant-before')
+  const finish = await pauseRead(page, '#file', recipe('pine'))
+  assert.deepEqual(await show(), [43,44,45,46,47,48])
+  await finish()
+  await key('ArrowDown')
+  assert.equal(await selected(), '46')
+  await key('ArrowRight')
+  assert.equal(await selected(), '47')
+  await key('Control+z')
+  await key('Escape')
+  await page.waitForSelector('dialog', {state: 'hidden'})
+  assert.equal(await focus(), 'variants')
+  assert.deepEqual(await state(), before)
+  assert.ok(icon.equals(await saveIcon(page, 'variant-cancelled')))
+
+  // Fail after two successful reads. No partial selection should be applicable.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    let reads = 0
+    canvas.toDataURL = function () {
+      if (++reads === 3) {
+        delete this.toDataURL
+        throw Error('Thumbnail read failed')
+      }
+      return HTMLCanvasElement.prototype.toDataURL.call(this)
+    }
+  })
+  await click('#variants')
+  await page.waitForFunction(text => document.querySelector('#variant-status').textContent === text, messages.en.variantError)
+  assert.ok(await page.isDisabled('#variant-apply'))
+  assert.equal(await focus(), 'variant-next')
+  assert.deepEqual(await show('#variant-next'), [43,44,45,46,47,48])
+  assert.deepEqual(await show('#variant-next'), [49,50,51,52,53,54])
+  await key('End')
+  await key('Enter')
+  assert.equal(await seed(), '54')
+  assert.equal(await focus(), 'variants')
+  await key('Control+z')
+  assert.equal(await seed(), '42')
+  await key('Control+Shift+z')
+  assert.equal(await seed(), '54')
+  const chosen = {...original, seed: 54}
+  await click('#save')
+  await page.waitForSelector('#save[aria-pressed=true]')
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('gameforge:saved:v1'))), [chosen])
+  await click('#more')
+  assert.deepEqual(JSON.parse(await download(page, '#json', 'variant.json', 'gameforge-maple-54.json')), chosen)
+  const glb = await download(page, '#export', 'variant.glb', 'gameforge-maple-54.glb')
+  assert.deepEqual(await readRecipe(new Blob([glb])), chosen)
+  const sheet = await saveSheet(page, 'variant')
+  await click('#undo')
+  await page.fill('#seed', '54')
+  await page.press('#seed', 'Enter')
+  assert.ok(sheet.equals(await saveSheet(page, 'manual-seed')))
+  assert.ok(glb.equals(await download(page, '#export', 'manual-seed.glb')))
+
+  // Simulate loss while the dialog is open where the test driver allows it.
+  await show()
+  const canRestore = await page.evaluate(() => {
+    window.loss = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context')
+    window.loss?.loseContext()
+    return Boolean(window.loss)
+  })
+  if (canRestore) {
+    await page.waitForSelector('#variants:disabled')
+    assert.ok(await page.isHidden('dialog'))
+    assert.ok(await page.isVisible('#unavailable'))
+    assert.ok(await page.isDisabled('#sprites'))
+    assert.ok(await page.isEnabled('#export'))
+    await page.evaluate(() => window.loss.restoreContext())
+    await page.waitForSelector('#variants:enabled')
+    assert.equal(await seed(), '54')
+    assert.ok(sheet.equals(await saveSheet(page, 'variant-recovered')))
+    await show()
+    await click('[data-variant="56"]')
+    await click('#variant-apply')
+    assert.equal(await seed(), '56')
+  }
+  await page.context().close()
+  console.log('Seed previews, cancellation, retry, keyboard, undo, bookmark and export parity OK')
+}
+
 async function run() {
   for (const [locale, expected, list] of [
     ['zh-TW', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['ja-JP', 'ja'], ['ko-KR', 'ko'],
@@ -468,6 +599,7 @@ async function run() {
     await p.context().close()
   }
   console.log('Browser language preferences and fallbacks OK')
+  await checkVariants()
   await checkBackups()
   await checkConcurrentEdits(false)
   await checkConcurrentEdits(true)
@@ -527,6 +659,23 @@ async function run() {
       await page.setViewportSize({width, height})
       await checkLayout(page, width + '-' + lang)
     }
+    await page.setViewportSize({width: 320, height: 640})
+    assert.equal(await page.textContent('#variants'), messages[lang].variants)
+    await click('#variants')
+    await page.waitForSelector('#variant-apply:enabled')
+    assert.equal(await page.textContent('#variant-apply'), messages[lang].applyVariant)
+    assert.equal(await page.textContent('#variant-next'), messages[lang].nextVariants)
+    assert.equal(await page.textContent('#variant-hint'), messages[lang].variantHint)
+    for (const [width, height] of [[320, 640], [390, 844]]) {
+      await page.setViewportSize({width, height})
+      assert.ok(await page.locator('#dialog-body').evaluate(el => el.scrollWidth <= el.clientWidth &&
+        [...el.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= innerWidth)))
+    }
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Space')
+    assert.equal(await page.getAttribute('[data-variant][aria-checked=true]', 'aria-label'),
+      messages[lang].seed + ' ' + (presets.cottage.seed + 3))
+    await click('#close')
     await page.setViewportSize({width: 320, height: 640})
     await click('#library')
     assert.equal(await page.textContent('#backup'), messages[lang].backup)

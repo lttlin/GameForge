@@ -191,6 +191,7 @@ dialog h3 { font-size: 15px; margin-top: 18px; }
 .saved button:first-child { flex: 1; min-width: 0; justify-content: start; padding: 0 5px; flex-wrap: wrap; height: auto; min-height: 42px; }
 .saved small { font-size: 12px; color: #acadb7; margin-right: auto; }
 .saved-colors { display: flex; gap: 7px; }
+.saved-colors b { width: 12px; height: 12px; border-radius: 4px; }
 @media (max-width: 520px) {
   .saved button:first-child {
     display: grid; grid-template-columns: auto 1fr auto; text-align: left;
@@ -200,7 +201,6 @@ dialog h3 { font-size: 15px; margin-top: 18px; }
   .saved small { grid-column: 2; }
 }
 .saved .icon { flex-shrink: 0; }
-.saved b { width: 12px; height: 12px; border-radius: 4px; }
 #toast, #unavailable { padding: 10px 18px; font-size: 13px; color: white; background: #393b44; border-radius: 9px; }
 #toast { pointer-events: none; top: 80px; box-shadow: 0 8px 33px #0004; z-index: 9; animation: appear .2s ease-out; }
 #unavailable { position: absolute; top: 40%; margin: 20px; }
@@ -328,4 +328,48 @@ dialog h3 { font-size: 15px; margin-top: 18px; }
   .brand { font-size: 0; }
   #prompt { height: 105px; }
   .brand svg { width: 25px; }
+}
+
+.seed-label, .variant-context, .variant-actions { display: flex; align-items: center; gap: 8px; }
+.seed-label { justify-content: space-between; }
+#variants { font-size: 12px; color: #ffab79; gap: 5px; padding: 0 6px; margin: -3px -6px; height: 27px; }
+#variants svg { width: 15px; }
+#variants:hover:not(:disabled) { background: #ff884918; }
+
+dialog:has(#variant-grid) { width: min(648px, 94vw); }
+dialog:has(#variant-grid) #dialog-body { padding-bottom: 0; max-height: calc(92dvh - 64px); }
+.variant-context { margin-top: 15px; color: var(--muted); font-size: 13px; }
+.variant-context strong { color: #f0f1f4; font-weight: 550; }
+.variant-context .saved-colors { margin-left: auto; gap: 4px; }
+#variant-hint, #variant-status { margin: 4px 0 14px; font-size: 13px; line-height: 1.5; }
+#variant-status:empty { display: none; }
+#variant-status { color: #ffb794; }
+#variant-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#variant-grid button {
+  flex-direction: column; position: relative; height: auto; padding: 5px 0 8px; gap: 2px;
+  font-size: 13px; font-variant-numeric: tabular-nums; background: #2c2d34;
+  border: 1px solid #414249; border-radius: 11px; scroll-margin: 6px 0 80px;
+}
+#variant-grid img { display: block; width: 100%; height: clamp(98px, 20dvh, 168px); object-fit: contain; }
+#variant-grid svg { position: absolute; top: 9px; right: 9px; visibility: hidden; color: var(--accent); }
+#variant-grid button:hover { border-color: #777982; }
+#variant-grid button[aria-checked="true"] { border-color: var(--accent); background: #382d29; color: #ffad80; }
+#variant-grid button[aria-checked="true"] svg { visibility: visible; }
+.variant-actions { position: sticky; bottom: 0; padding: 16px 0; background: #232429; }
+.variant-actions button { min-height: 39px; height: auto; font-size: 13px; padding: 6px 14px; line-height: 1.35; }
+#variant-next { border: 1px solid #474850; background: #303137; }
+#variant-next:hover:not(:disabled) { background: #3b3c43; }
+#variant-apply { margin-left: auto; color: #24160e; font-weight: 650; background: var(--accent); }
+#variant-apply:hover:not(:disabled) { background: #ff9b61; }
+@media (max-width: 520px) {
+  dialog:has(#variant-grid) .row { padding: 8px 12px; }
+  dialog:has(#variant-grid) #dialog-body { padding-inline: 12px; max-height: calc(94dvh - 52px); }
+  .variant-context { margin-top: 10px; font-size: 12px; }
+  #variant-hint { margin-bottom: 10px; font-size: 12px; }
+  #variant-grid { gap: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #variant-grid button { padding: 3px 0 5px; font-size: 12px; }
+  #variant-grid img { height: clamp(78px, 14dvh, 132px); }
+  #variant-grid svg { top: 5px; right: 5px; width: 15px; }
+  .variant-actions { padding: 11px 0; }
+  .variant-actions button { flex: 1; padding-inline: 5px; gap: 5px; }
 }

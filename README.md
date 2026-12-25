@@ -17,6 +17,16 @@ Keeping a 3D scene? Take the GLB. Building a second cottage down the street? Cha
 3. Drag to orbit, scroll or pinch to zoom. The toolbar controls the grid, wireframe, bounds, turntable, home view and expanded preview. Click **Geometry verified** to inspect the bounds.
 4. **Export GLB** downloads the current mesh. The adjacent menu saves or loads a JSON recipe. Try importing [blue-cottage.json](examples/blue-cottage.json). The bookmark stores the recipe in this browser. Keep a JSON copy when moving between files, devices or origins.
 
+### Compare seed variants
+
+Try a **Mossy rocks** preset with seed `42`. Drag to pick a viewing angle, then open **Seed variants** beside the seed field. Compare six rendered previews, starting at seed `43`. The model type, shape, scale, detail, palette and terrain settings stay fixed. Rocks and trees often change silhouette, while a building may differ mainly in roof shading or surrounding scenery.
+
+- Select a thumbnail and choose **Apply seed**. With the keyboard, move with the arrow keys, jump with Home or End and press Enter to apply.
+- **Next set** continues after the last seed. The sequence wraps from `999999999` to `0`, skips the original seed and avoids identical thumbnails in a set.
+- Close the dialog or press Esc to keep the original model. Applying a seed takes one undo step. The bookmark, GLB, JSON, PNG icon and sprite sheet all use the applied recipe.
+
+Previews reuse the workspace's WebGL 2 renderer and work offline in `dist/GameForge.html`. If there are too few distinct views, try another angle. You can still enter a seed directly when WebGL 2 is unavailable.
+
 ### Back up and restore saved assets
 
 1. Bookmark the models you want to keep. Open **Saved → Back up JSON** to download `gameforge-saved.json`. The file contains a UTF-8 array of complete recipes in display order. It excludes unsaved edits, descriptions, language preferences and meshes.

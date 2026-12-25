@@ -111,7 +111,10 @@ export function shell(t) {
           ${heading('SlidersHorizontal',t('parameters'))}
           ${button('reset','RotateCcw',t('reset'))}
         </div>
-        <label for="seed">${t('seed')}</label>
+        <div class="seed-label">
+          <label for="seed">${t('seed')}</label>
+          <button id="variants" aria-haspopup="dialog">${icon('Grid2X2')}${t('variants')}</button>
+        </div>
         <div class="seed">
           <input id="seed" type="number" min="0" max="999999999" step="1" required>
           ${button('random','Dices',t('random'))}

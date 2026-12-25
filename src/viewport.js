@@ -6,6 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { generate } from './generate.js'
 import { presets } from './recipes.js'
+import { variantBatch } from './variants.js'
 import { iconCamera, spriteCameras } from './framing.js'
 
 function floorGrid() {
@@ -123,8 +124,24 @@ export function createViewport(canvas, axis) {
     camera.updateProjectionMatrix()
   }
 
+  function lightModel(asset) {
+    const radius = asset.geometry.boundingSphere.radius
+    const h = asset.stats.size[1]
+    sun.position.set(-1.6, 3.6, 2.4).multiplyScalar(radius)
+    sun.target.position.set(0, h / 2, 0)
+    const sc = sun.shadow.camera
+    sc.left = sc.bottom = -1.3 * radius
+    sc.top = sc.right = 1.3 * radius
+    sc.near = radius * 0.1
+    sc.far = radius * 8
+    sc.updateProjectionMatrix()
+    sun.shadow.normalBias = radius * 0.003
+    renderer.shadowMap.needsUpdate = true
+  }
+
   function display(asset, home = true, thumbnail = false) {
     const oldRadius = model?.geometry.boundingSphere.radius
+    const oldHeight = model?.stats.size[1]
     model = asset
     mesh.geometry.dispose()
     mesh.geometry = model.geometry
@@ -136,21 +153,12 @@ export function createViewport(canvas, axis) {
     grid.position.y = -radius * 0.0004
     floor.position.y = -radius * 0.0007
     floor.scale.setScalar(radius)
-    sun.position.set(-1.6, 3.6, 2.4).multiplyScalar(radius)
-    sun.target.position.set(0, h / 2, 0)
-    const sc = sun.shadow.camera
-    sc.left = sc.bottom = -1.3 * radius
-    sc.top = sc.right = 1.3 * radius
-    sc.near = radius * 0.1
-    sc.far = radius * 8
-    sc.updateProjectionMatrix()
-    sun.shadow.normalBias = radius * 0.003
-    renderer.shadowMap.needsUpdate = true
+    lightModel(model)
     fit(thumbnail)
     if (home) reset()
     else {
       camera.position.sub(controls.target).multiplyScalar(radius / oldRadius)
-      controls.target.y = h * 0.46
+      controls.target.y *= h / oldHeight
       camera.position.add(controls.target)
       controls.update()
       draw()
@@ -177,12 +185,23 @@ export function createViewport(canvas, axis) {
   new ResizeObserver(resize).observe(canvas)
   controls.addEventListener('change', draw)
   let animation
-  function exportPng(sheet) {
-    if (renderer.getContext().isContextLost()) throw Error('WebGL unavailable')
-    const shots = sheet ? spriteCameras(model.geometry, camera) : [iconCamera(model.geometry, camera)]
-    const columns = sheet ? 4 : 1
-    const rows = shots.length / columns
-    const size = sheet ? 256 : 1024
+  const available = () => !renderer.getContext().isContextLost()
+  // Drop bindings owned by the lost context before Three re-uploads the
+  // same CPU-side geometry. Otherwise a later model swap frees stale buffers.
+  canvas.addEventListener('webglcontextlost', () => {
+    for (const item of [mesh, grid, floor, bounds]) item.geometry.dispose()
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    renderer.shadowMap.needsUpdate = true
+    draw()
+  })
+
+  // PNGs and seed previews use this same canvas. Restore the live scene
+  // synchronously, including when a render or image read fails.
+  function capture(w, h, paint) {
+    if (!available()) throw Error('WebGL unavailable')
     const autoClear = renderer.autoClear
     const ratio = renderer.getPixelRatio()
     const helpers = [grid, floor, bounds]
@@ -191,21 +210,8 @@ export function createViewport(canvas, axis) {
     try {
       for (const item of helpers) item.visible = false
       mat.wireframe = false
-      // Draw directly into disjoint regions of the existing buffer. Clear
-      // only once so later frames leave earlier ones intact.
-      renderer.setDrawingBufferSize(columns * size, rows * size, 1)
-      renderer.autoClear = false
-      renderer.clear()
-      for (const [i, shot] of shots.entries()) {
-        // WebGL counts rows from the bottom. The first PNG frame is top left.
-        const row = rows - 1 - Math.floor(i / columns)
-        renderer.setViewport((i % columns) * size, row * size, size, size)
-        renderer.render(scene, shot)
-      }
-      if (renderer.getContext().isContextLost()) throw Error('WebGL unavailable')
-      // toBlob captures the pixels immediately. Restore the live scene before
-      // the next animation frame even if the encoder takes longer.
-      return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+      renderer.setDrawingBufferSize(w, h, 1)
+      return paint()
     } finally {
       helpers.forEach((item, i) => { item.visible = visible[i] })
       mat.wireframe = wireframe
@@ -214,6 +220,47 @@ export function createViewport(canvas, axis) {
       draw()
     }
   }
+
+  function previewVariants(after) {
+    return capture(288, 288, () => {
+      try {
+        return variantBatch(model.config, after, candidate => {
+          mesh.geometry = candidate.geometry
+          lightModel(candidate)
+          renderer.render(scene, iconCamera(candidate.geometry, camera))
+          if (!available()) throw Error('WebGL unavailable')
+          return canvas.toDataURL()
+        })
+      } finally {
+        mesh.geometry = model.geometry
+        lightModel(model)
+      }
+    })
+  }
+
+  function exportPng(sheet) {
+    const shots = sheet ? spriteCameras(model.geometry, camera) : [iconCamera(model.geometry, camera)]
+    const columns = sheet ? 4 : 1
+    const rows = shots.length / columns
+    const size = sheet ? 256 : 1024
+    return capture(columns * size, rows * size, () => {
+      // Draw directly into disjoint regions of the existing buffer. Clear
+      // only once so later frames leave earlier ones intact.
+      renderer.autoClear = false
+      renderer.clear()
+      for (const [i, shot] of shots.entries()) {
+        // WebGL counts rows from the bottom. The first PNG frame is top left.
+        const row = rows - 1 - Math.floor(i / columns)
+        renderer.setViewport((i % columns) * size, row * size, size, size)
+        renderer.render(scene, shot)
+      }
+      if (!available()) throw Error('WebGL unavailable')
+      // toBlob captures the pixels immediately. Restore the live scene before
+      // the next animation frame even if the encoder takes longer.
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    })
+  }
+
   function tick() {
     if (controls.autoRotate) {
       controls.update()
@@ -221,7 +268,7 @@ export function createViewport(canvas, axis) {
     }
   }
   return {
-    thumbnails, display, reset, exportPng,
+    thumbnails, display, reset, exportPng, available, previewVariants,
     toggle(key) {
       if (key === 'spin') {
         controls.autoRotate = !controls.autoRotate

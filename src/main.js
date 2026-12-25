@@ -285,6 +285,113 @@ function library() {
   }
 }
 
+function variants() {
+  // Stop an earlier asynchronous import from replacing the model under a picker.
+  importId++
+  const { config } = asset
+  let after = config.seed
+  $('#variants').focus()
+  dialog(t('variants'), `
+    <div class="variant-context">
+      <strong>${t(config.type)}</strong> #${config.seed}
+      <span class="saved-colors">${config.colors.map(color => `<b style="background:${color}"></b>`).join('')}</span>
+    </div>
+    <p id="variant-hint">${t('variantHint')}</p>
+    <div id="variant-status" role="status"></div>
+    <div id="variant-grid" role="radiogroup" aria-labelledby="dialog-title" aria-describedby="variant-hint"></div>
+    <div class="variant-actions">
+      <button id="variant-next">${icon('Shuffle')}${t('nextVariants')}</button>
+      <button id="variant-apply">${t('applyVariant')}</button>
+    </div>`)
+  const modal = $('dialog')
+  const grid = $('#variant-grid'), status = $('#variant-status')
+  const next = $('#variant-next'), confirm = $('#variant-apply')
+  let selected
+  function select(button) {
+    if (selected) {
+      selected.tabIndex = -1
+      selected.setAttribute('aria-checked', 'false')
+    }
+    selected = button
+    selected.tabIndex = 0
+    selected.setAttribute('aria-checked', 'true')
+    selected.focus()
+  }
+
+  function load() {
+    next.disabled = confirm.disabled = true
+    grid.setAttribute('aria-busy', 'true')
+    status.textContent = t('renderVariants')
+    requestAnimationFrame(() => {
+      if (!modal.open || !grid.isConnected) return
+      try {
+        const batch = view.previewVariants(after)
+        grid.innerHTML = batch.map(({seed}) => `
+          <button role="radio" data-variant="${seed}" tabindex="-1" aria-checked="false"
+            aria-keyshortcuts="Enter" aria-label="${t('seed')} ${seed}">
+            <img alt="">${icon('CircleCheck')}<span>#${seed}</span>
+          </button>`).join('')
+        batch.forEach(({image}, i) => { grid.children[i].querySelector('img').src = image })
+        after = batch.at(-1).seed
+        status.textContent = ''
+        next.innerHTML = icon('Shuffle') + t('nextVariants')
+        confirm.disabled = false
+        select(grid.firstElementChild)
+      } catch {
+        selected = null
+        grid.replaceChildren()
+        status.textContent = t('variantError')
+        next.innerHTML = icon('RotateCcw') + t('retryVariants')
+      } finally {
+        grid.setAttribute('aria-busy', 'false')
+        next.disabled = false
+        if (!selected) next.focus()
+      }
+    })
+  }
+
+  next.onclick = load
+  confirm.onclick = () => {
+    if (!selected || confirm.disabled) return
+    apply({...config, seed: Number(selected.dataset.variant)})
+    modal.close()
+  }
+  grid.onclick = event => {
+    const button = event.target.closest('[data-variant]')
+    if (button) select(button)
+  }
+  grid.onkeydown = event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (!event.repeat) confirm.click()
+      return
+    }
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length
+    const buttons = [...grid.children], i = buttons.indexOf(selected)
+    const index = {ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - columns,
+      ArrowDown: i + columns, Home: 0, End: buttons.length - 1}[event.key]
+    if (!Number.isInteger(index)) return
+    event.preventDefault()
+    select(buttons[(index + buttons.length) % buttons.length])
+  }
+  modal.onclose = () => {
+    if (modal.open) return
+    modal.onclose = null
+    if (grid.isConnected) grid.parentElement.replaceChildren()
+  }
+  load()
+}
+
+function updateAvailability() {
+  const available = view?.available() ?? false
+  $('#unavailable').hidden = available
+  $('#tools').hidden = !available
+  $('#png').disabled = $('#sprites').disabled = $('#variants').disabled = !available
+  $('.axis').style.display = available ? '' : 'none'
+  if (!available && $('#variant-grid') && $('dialog').open) $('dialog').close()
+}
+
 function help() {
   dialog(t('guide'), `
     <h3>${t('guideInput')}</h3>
@@ -316,12 +423,11 @@ function init() {
       console.error(e)
     }
   }
-  if (!view) {
-    $('#unavailable').hidden = false
-    $('#tools').hidden = true
-    $('#png').disabled = $('#sprites').disabled = true
-    $('.axis').style.display = 'none'
+  if (!canvas && view) {
+    $('canvas').addEventListener('webglcontextlost', updateAvailability)
+    $('canvas').addEventListener('webglcontextrestored', updateAvailability)
   }
+  updateAvailability()
   const prompt = $('#prompt')
   prompt.value = current != null && !example ? current : t((example || asset.config.type) + 'Example')
   prompt.oninput = () => { $('#error').hidden = true }
@@ -355,6 +461,7 @@ function init() {
   $('#reset').onclick = () => apply(recipe(asset.config.type), {home: true, prompt: true})
   $('#undo').onclick = () => travel(undo, redo)
   $('#redo').onclick = () => travel(redo, undo)
+  $('#variants').onclick = variants
   $('#random').onclick = () => apply({...asset.config, seed: Math.floor(Math.random() * 1e9)})
   $('#seed').onchange = e => {
     if (e.target.checkValidity()) apply({...asset.config, seed: e.target.valueAsNumber})
