@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { recipe } from '../src/recipes.js'
-import { backupKiB, recipeKey, restoreBackup, savedLimit } from '../src/library.js'
+import { backupKiB, recipeKey, restoreBackup, readBackup, mergeBackup, savedLimit } from '../src/library.js'
 
 const json = value => new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'})
 const pine = recipe('pine')
@@ -66,4 +66,11 @@ test('input byte and entry limits apply before deduplication, saved limit applie
   assert.equal((await restoreBackup(json([pine, pine]), existing)).items.length, savedLimit)
   assert.deepEqual(await restoreBackup(json([pine, maple]), existing), {error:'savedLimit'})
   assert.equal(existing.length, savedLimit - 1)
+})
+
+test('a delayed restore rechecks duplicates and available capacity against the latest collection', async () => {
+  const {recipes} = await readBackup(json([pine, rock, pine]))
+  assert.deepEqual(mergeBackup([maple, rock], recipes), {items: [maple, rock, pine], added: 1, skipped: 2})
+  assert.deepEqual(mergeBackup([maple], recipes), {items: [maple, pine, rock], added: 2, skipped: 1})
+  assert.deepEqual(mergeBackup(rows(savedLimit - 1), recipes), {error: 'savedLimit'})
 })

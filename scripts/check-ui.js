@@ -125,8 +125,10 @@ async function checkBackups() {
   await page.fill('#seed', '0')
   await page.press('#seed', 'Enter')
   await page.click('#save')
+  await page.waitForSelector('#save[aria-pressed=true]')
   await page.click('[data-type=rock]')
   await page.click('#save')
+  await page.waitForSelector('#save[aria-pressed=true]')
   await page.click('[data-type=maple]')
   await page.fill('#prompt', 'Unfinished draft')
   await page.click('#library')
@@ -137,8 +139,9 @@ async function checkBackups() {
 
   // Restore into an empty library, then choose the very same file again.
   await page.click('[data-remove="0"]')
+  await page.waitForSelector('[data-load="1"]', {state: 'detached'})
   await page.click('[data-remove="0"]')
-  assert.ok(await page.isDisabled('#backup'))
+  await page.waitForSelector('#backup:disabled')
   await choose(output + file, 'Added 2 · Duplicates skipped 0 · Total 2')
   await choose(output + file, 'Added 0 · Duplicates skipped 2 · Total 2')
   assert.deepEqual(await saved(), expected)
@@ -174,6 +177,147 @@ async function checkBackups() {
   console.log('Offline backup, batch CLI, duplicate and invalid files, failed writes and persistent merge OK')
 }
 
+// Pause a real input change at the first asynchronous file read. Wait for
+// its handler to finish on release, including the early return on cancellation.
+async function pauseRead(page, selector, data) {
+  await page.evaluate(selector => {
+    const input = document.querySelector(selector)
+    const onChange = input.onchange
+    input.onchange = event => {
+      input.onchange = onChange
+      window.readDone = onChange.call(input, event)
+    }
+    const read = Blob.prototype.arrayBuffer
+    Blob.prototype.arrayBuffer = async function () {
+      Blob.prototype.arrayBuffer = read
+      await new Promise(resolve => { window.resumeRead = resolve })
+      return read.call(this)
+    }
+  }, selector)
+  await page.setInputFiles(selector, {name: 'delayed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data))})
+  await page.waitForFunction(() => !!window.resumeRead)
+  return () => page.evaluate(async () => {
+    window.resumeRead()
+    delete window.resumeRead
+    await window.readDone
+  })
+}
+
+async function checkConcurrentEdits(withoutLocks) {
+  const a = await open('en-US')
+  if (withoutLocks) {
+    await a.context().addInitScript(() => {
+      Object.defineProperty(navigator, 'locks', {value: undefined, configurable: true})
+    })
+    await a.reload()
+  }
+  const b = await a.context().newPage()
+  b.setDefaultTimeout(6000)
+  await b.goto(url)
+  const key = 'gameforge:saved:v1'
+  const saved = () => a.evaluate(k => JSON.parse(localStorage.getItem(k) ?? '[]'), key)
+  const rock = recipe('rock'), pine = recipe('pine')
+
+  const finishModel = await pauseRead(a, '#file', pine)
+  await a.click('[data-type=rock]')
+  await finishModel()
+  assert.equal(await a.textContent('#name'), messages.en.rock)
+  await a.click('#library')
+  const cancelled = await pauseRead(a, '#backup-file', [pine])
+  await a.click('#close')
+  await a.click('#library')
+  await cancelled()
+  assert.deepEqual(await saved(), [])
+
+  // The second tab must be able to save while the first is still reading.
+  const finishRestore = await pauseRead(a, '#backup-file', [pine, rock, {...rock, base: false}])
+  await b.click('[data-type=rock]')
+  await b.click('#save')
+  await b.waitForSelector('#save[aria-pressed=true]')
+  await finishRestore()
+  const expected = [rock, pine, {...rock, base: false}]
+  assert.deepEqual(await saved(), expected)
+  assert.equal(await a.textContent('#backup-result'), 'Added 2 · Duplicates skipped 1 · Total 3')
+
+  // A recipe removed during a read must no longer count as a duplicate.
+  const restoreRemoved = await pauseRead(a, '#backup-file', [rock])
+  await b.click('#save')
+  await b.waitForSelector('#save[aria-pressed=false]')
+  await restoreRemoved()
+  assert.deepEqual(await saved(), [pine, {...rock, base:false}, rock])
+  assert.equal(await a.textContent('#backup-result'), 'Added 1 · Duplicates skipped 0 · Total 3')
+  await b.click('[data-type=tower]')
+  await b.click('#save')
+  await a.waitForSelector('[data-load="3"]')
+  assert.deepEqual(JSON.parse(await download(a, '#backup', 'shared.json')), await saved())
+
+  // Keep both writers queued against the same snapshot, without relying on
+  // millisecond timing. Adding a new first row must not redirect a delete.
+  if (!withoutLocks) await a.evaluate(k => new Promise(ready => {
+    navigator.locks.request(k, () => new Promise(release => {
+      window.releaseLock = release
+      ready()
+    }))
+  }), key)
+  await b.click('[data-type=maple]')
+  // Start the delete on the original row even if the other tab finishes first.
+  await Promise.all([b.click('#save'), a.click('[data-remove][aria-label*="Watchtower"]')])
+  if (!withoutLocks) {
+    assert.equal((await saved())[0].type, 'tower')
+    await a.evaluate(() => window.releaseLock())
+  }
+  await b.waitForSelector('#save[aria-pressed=true]')
+  await a.waitForFunction(() => {
+    const text = document.querySelector('#saved-list').textContent
+    return !text.includes('Watchtower') && text.includes('Autumn maple')
+  })
+  assert.deepEqual(await saved(), [recipe('maple'), pine, {...rock, base:false}, rock])
+  await a.click('#close')
+  await a.click('[data-type=cottage]')
+  await b.click('[data-type=crystal]')
+  await Promise.all([a.click('#save'), b.click('#save')])
+  await Promise.all([a, b].map(page => page.waitForSelector('#save[aria-pressed=true]')))
+  await a.waitForFunction(k => JSON.parse(localStorage.getItem(k)).length === 6, key)
+  assert.deepEqual((await saved()).slice(0, 2).map(c => c.type).sort(), ['cottage', 'crystal'])
+
+  if (withoutLocks) {
+    const before = await saved()
+    // Delayed delivery can outlast the retry window. Never write from a
+    // snapshot we already know is stale, even if a timer is throttled.
+    await a.click('[data-type=tower]')
+    await a.evaluate(async key => {
+      const now = Date.now, get = Storage.prototype.getItem
+      const start = now()
+      try {
+        Date.now = () => start
+        const save = document.querySelector('#save')
+        await save.onclick()
+        const seed = document.querySelector('#seed')
+        seed.value = 123456789
+        seed.dispatchEvent(new Event('change'))
+        Storage.prototype.getItem = function (k) {
+          if (k !== key) return get.call(this, k)
+          Date.now = () => start + 500
+          return '[]'
+        }
+        await save.onclick()
+      } finally {
+        Storage.prototype.getItem = get
+        Date.now = now
+      }
+    }, key)
+    assert.equal(await a.textContent('#toast'), messages.en.storageError)
+    assert.deepEqual(await saved(), [recipe('tower'), ...before])
+    await a.evaluate(() => { document.querySelector('#toast').textContent = '' })
+    await a.evaluate(() => Object.defineProperty(window, 'indexedDB', {value: undefined}))
+    await a.click('#save')
+    await a.waitForFunction(text => document.querySelector('#toast').textContent === text, messages.en.storageError)
+    assert.deepEqual(await saved(), [recipe('tower'), ...before])
+  }
+  await a.context().close()
+  console.log('Delayed reads and concurrent edits OK', withoutLocks ? 'without Web Locks' : 'with Web Locks')
+}
+
 async function run() {
   for (const [locale, expected, list] of [
     ['zh-TW', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['ja-JP', 'ja'], ['ko-KR', 'ko'],
@@ -187,6 +331,8 @@ async function run() {
   }
   console.log('Browser language preferences and fallbacks OK')
   await checkBackups()
+  await checkConcurrentEdits(false)
+  await checkConcurrentEdits(true)
   const page = await open('de-DE')
   const click = selector => page.click(selector)
   const value = selector => page.inputValue(selector)
@@ -319,6 +465,7 @@ async function run() {
   await page.fill('#color0','#123456')
   await click('[data-detail="2"]')
   await click('#save')
+  await page.waitForSelector('#save[aria-pressed=true]')
   await page.reload()
   await click('#library')
   await click('[data-load="0"]')

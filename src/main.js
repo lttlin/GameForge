@@ -2,7 +2,7 @@ import './style.css'
 import { languages, detectLanguage, translate, exampleType } from './i18n.js'
 import { shell, icon } from './ui.js'
 import { presets, recipe, limits, parsePrompt } from './recipes.js'
-import { backupKiB, savedLimit, recipeKey, restoreBackup } from './library.js'
+import { backupKiB, savedLimit, recipeKey, readBackup, mergeBackup, withWriter } from './library.js'
 import { generate } from './generate.js'
 import { encodeGLB, readRecipe } from './glb.js'
 import { createViewport } from './viewport.js'
@@ -16,17 +16,14 @@ let saved = [], savedSource
 try {
   const choice = localStorage.getItem(languageKey)
   if (Object.hasOwn(languages, choice)) preference = choice
-  const source = localStorage.getItem(storageKey)
-  saved = JSON.parse(source ?? '[]').map(c => recipe(c.type, c))
-  savedSource = source
-} catch { /* Storage may be disabled, or contain an older recipe. */ }
+} catch { /* Storage may be disabled. */ }
 const currentLanguage = () => detectLanguage(navigator.languages, preference, navigator.language)
 let locale = currentLanguage()
 const t = key => translate(locale, key)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-function savedIndex() {
-  const key = recipeKey(asset.config)
-  return saved.findIndex(item => recipeKey(item) === key)
+function savedIndex(config, items) {
+  const key = recipeKey(config)
+  return items.findIndex(item => recipeKey(item) === key)
 }
 let asset = generate({type: 'cottage'})
 let view, notice, importId = 0
@@ -42,7 +39,7 @@ function toast(message) {
 }
 
 function markSaved() {
-  const active = savedIndex() >= 0
+  const active = savedIndex(asset.config, saved) >= 0
   const label = active ? t('unsave') : t('save')
   $('#save').innerHTML = icon(active ? 'BookmarkCheck' : 'Bookmark')
   $('#save').setAttribute('aria-pressed', active)
@@ -50,19 +47,58 @@ function markSaved() {
   $('#save').title = label
 }
 
-function persist(items) {
-  const next = JSON.stringify(items)
+function readSaved() {
+  const source = localStorage.getItem(storageKey)
+  if (source === savedSource) return false
+  saved = JSON.parse(source ?? '[]').map(c => recipe(c.type, c))
+  savedSource = source
+  return true
+}
+
+function refreshSaved() {
   try {
-    // Do not overwrite unreadable storage or edits made in another tab.
-    if (savedSource === undefined || localStorage.getItem(storageKey) !== savedSource) return false
-    localStorage.setItem(storageKey, next)
+    if (readSaved()) renderSaved()
+    return true
   } catch {
     return false
   }
-  savedSource = next
-  saved = items
-  markSaved()
-  return true
+}
+
+// A localStorage read followed by setItem is not atomic across tabs. Serialize
+// the short read/modify/write step and recheck cancellation after waiting.
+async function updateSaved(edit, active = () => true) {
+  let changed = false
+  try {
+    return await withWriter(storageKey, () => {
+      if (!active()) return null
+      changed = readSaved()
+      const result = edit(saved)
+      if (result.error || result.items === saved) return result
+      const next = JSON.stringify(result.items)
+      if (localStorage.getItem(storageKey) !== savedSource) return {error: 'storageError'}
+      localStorage.setItem(storageKey, next)
+      savedSource = next
+      saved = result.items
+      changed = true
+      return result
+    })
+  } catch {
+    // An unavailable lock, invalid stored recipe or failed write must not
+    // trigger an unlocked retry with a potentially outdated collection.
+    return {error: 'storageError'}
+  } finally {
+    if (changed) renderSaved()
+  }
+}
+
+// Capture the user's intent and full recipe, never a row index that can move.
+function setBookmark(config, add) {
+  return updateSaved(items => {
+    const index = savedIndex(config, items)
+    if (add === (index >= 0)) return {items}
+    if (add && items.length >= savedLimit) return {error: 'savedLimit'}
+    return {items: add ? [config, ...items] : items.filter((_, i) => i !== index)}
+  })
 }
 
 function updateUI() {
@@ -147,6 +183,26 @@ function libraryText(key, counts = {}) {
   return t(key).replace(/{(limit|size|count|added|skipped|index)}/g, (_, field) => values[field])
 }
 
+function renderSaved() {
+  markSaved()
+  const list = $('#saved-list')
+  if (!list || !$('dialog').open) return
+  const reading = $('#restore').disabled
+  // Keep the last restore summary visible if another tab changes the total.
+  const result = $('#backup-result')
+  if (result.dataset.added) result.textContent = libraryText('backupResult', result.dataset)
+  $('#dialog-title').textContent = t('saved') + ' · ' + saved.length
+  $('#backup').disabled = reading || !saved.length
+  list.innerHTML = saved.length ? saved.map((c, i) => `
+    <div class="saved">
+      <button data-load="${i}">${icon('Box')}<span>${t(c.type)} · #${c.seed}</span>
+        <small>${c.height} m</small>
+        <span class="saved-colors">${c.colors.map(x=>`<b style="background:${x}"></b>`).join('')}</span>
+      </button>
+      <button class="icon" data-remove="${i}" aria-label="${t('remove')} · ${t(c.type)} #${c.seed}">${icon('Trash2')}</button>
+    </div>`).join('') : `<p>${t('empty')}</p>`
+}
+
 function library() {
   dialog(t('saved'), `
     <div class="backup-actions">
@@ -164,37 +220,31 @@ function library() {
   const backup = $('#backup')
   const list = $('#saved-list')
   function report(message, error = false) {
+    delete result.dataset.added
+    delete result.dataset.skipped
     result.textContent = message
     result.classList.toggle('failed', error)
-    $('#dialog-body').scrollTop = 0
-  }
-  function renderSaved() {
-    $('#dialog-title').textContent = t('saved') + ' · ' + saved.length
-    backup.disabled = !saved.length
-    list.innerHTML = saved.length ? saved.map((c, i) => `
-      <div class="saved">
-        <button data-load="${i}">${icon('Box')}<span>${t(c.type)} · #${c.seed}</span>
-          <small>${c.height} m</small>
-          <span class="saved-colors">${c.colors.map(x=>`<b style="background:${x}"></b>`).join('')}</span>
-        </button>
-        <button class="icon" data-remove="${i}" aria-label="${t('remove')} · ${t(c.type)} #${c.seed}">${icon('Trash2')}</button>
-      </div>`).join('') : `<p>${t('empty')}</p>`
+    if (message) $('#dialog-body').scrollTop = 0
   }
   renderSaved()
-  if (savedSource === undefined) report(t('storageError'), true)
+  if (!refreshSaved()) report(t('storageError'), true)
 
-  list.onclick = event => {
+  list.onclick = async event => {
     const button = event.target.closest('button')
     if (!button || restore.disabled) return
     if (button.hasAttribute('data-load')) {
       apply(saved[+button.dataset.load], {home: true, prompt: true})
       $('dialog').close()
-    } else if (persist(saved.filter((_, i) => i !== +button.dataset.remove))) {
-      result.textContent = ''
-      renderSaved()
-    } else report(t('storageError'), true)
+    } else {
+      const edit = await setBookmark(saved[+button.dataset.remove], false)
+      if (!list.isConnected || restore.disabled) return
+      if (edit.error) report(t('storageError'), true)
+      else report('')
+    }
   }
   backup.onclick = () => {
+    if (!refreshSaved()) return report(t('storageError'), true)
+    if (!saved.length) return
     try {
       downloadFile(JSON.stringify(saved, null, 2), 'gameforge-saved.json', 'application/json')
       report(libraryText('backupStarted'))
@@ -209,17 +259,17 @@ function library() {
     fileInput.value = ''
     restore.disabled = backup.disabled = true
     report(t('backupReading'))
-    const merge = await restoreBackup(file, saved)
-    // Closing or replacing the dialog cancels any pending file read.
-    if (!fileInput.isConnected || !$('dialog').open) return
+    const active = () => fileInput.isConnected && $('dialog').open
+    const data = await readBackup(file)
+    if (!active()) return
+    const merge = data.error ? data : await updateSaved(items => mergeBackup(items, data.recipes), active)
+    if (!active() || !merge) return
     restore.disabled = false
     backup.disabled = !saved.length
     if (merge.error) return report(libraryText(merge.error, merge), true)
-    if (merge.added) {
-      if (!persist(merge.items)) return report(t('storageError'), true)
-      renderSaved()
-    }
     report(libraryText('backupResult', merge))
+    result.dataset.added = merge.added
+    result.dataset.skipped = merge.skipped
   }
 }
 
@@ -315,12 +365,11 @@ function init() {
     }
     el.onchange = el.onblur = () => { editing = false }
   })
-  $('#save').onclick = () => {
-    const i = savedIndex()
-    if (i < 0 && saved.length >= savedLimit) return toast(libraryText('savedLimit'))
-    const items = i < 0 ? [asset.config, ...saved] : saved.filter((_, j) => j !== i)
-    if (persist(items)) toast(i < 0 ? t('savedHere') : t('removed'))
-    else toast(t('storageError'))
+  $('#save').onclick = async () => {
+    const add = savedIndex(asset.config, saved) < 0
+    const edit = await setBookmark(asset.config, add)
+    if (edit.error) toast(libraryText(edit.error))
+    else toast(add ? t('savedHere') : t('removed'))
   }
   $('#library').onclick = library
   $('#languageName').textContent = languages[locale]
@@ -392,8 +441,13 @@ function init() {
       if (id === importId && before === asset) toast(t('badJson'))
     }
   }
+  refreshSaved()
   updateUI()
 }
+
+window.addEventListener('storage', event => {
+  if (event.key === storageKey || event.key === null) refreshSaved()
+})
 
 function refreshLanguage() {
   const next = currentLanguage()
