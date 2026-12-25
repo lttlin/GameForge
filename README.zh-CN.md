@@ -1,23 +1,14 @@
-# GameForge 游戏资产生成工坊
+# GameForge
 
-**[在线试用 ↗](https://lttlin.github.io/GameForge/)** · [上手示例](https://lttlin.github.io/zh/tools/gameforge/) · [全部工具](https://lttlin.github.io/zh/)
-
-[English](README.md) · [MIT 许可证](LICENSE)
-
-在本地制作低多边形游戏场景资产。选取六种原创预设之一，调整轮廓和配色，再导出独立的 GLB 模型、透明 PNG 图标或八方向精灵图。浏览器与命令行批处理共用一套参数化几何生成器。运行时无需账号、密钥、云端模型或素材下载。
+**[搭一间小屋 ↗](https://lttlin.github.io/GameForge/)** · [English](README.md) · [MIT 许可证](LICENSE)
 
 ![GameForge 中文工作台中，林间木屋高 5.2 米，屋顶坡度为 42°，两侧可选择预设和调整材质](docs/studio.zh-CN.png)
 
-## 启动与离线使用
+## 一间木屋，八个朝向
 
-使用 Node.js 22.12 或更高版本及 npm。交互式三维预览需要支持 WebGL 2 的浏览器。
+输入 **蓝色小屋 6 米 精细 种子 42**，把门转到正对自己。导出八方向精灵图时，第一格就从这个角度开始，往后每格转 45°。
 
-```sh
-npm ci
-npm run dev
-```
-
-打开 [127.0.0.1:4312](http://127.0.0.1:4312)。第一次安装需下载锁定版本的依赖。运行 `npm run build` 可生成便携的离线版本，双击 **`dist/GameForge.html`** 即可使用。脚本、样式、翻译和许可声明都已内嵌。如需通过 HTTP 预览生产构建，请先停止开发服务器，再运行 `npm run preview`。
+做 3D 场景可以直接带走 GLB。想在街对面再盖一栋，保留颜色和高度，换个种子试试。这里有一份能重新载入的[木屋配方](examples/blue-cottage.json)。描述框只识别预设词汇和参数。
 
 ## 生成第一个模型
 
@@ -110,6 +101,17 @@ GLB 采用 glTF 2.0 格式，单位为米，Y 轴向上，原点在包围盒底�
 
 生成器会检查坐标有限性、三角形面积、法线、颜色、各轴尺寸及最低点 Y = 0。轴对齐包围盒可辅助放置。各部件可以有意相交，不保证水密。首版未生成物理碰撞体、UV 贴图、骨骼或运行时自动切换的 LOD。需要多档精度时可分别导出。
 
+## 打包一份离线工坊
+
+使用 Node.js 22.12 或更高版本及 npm。交互式三维预览需要支持 WebGL 2 的浏览器。
+
+```sh
+npm ci
+npm run dev
+```
+
+打开 [127.0.0.1:4312](http://127.0.0.1:4312)。第一次安装需下载锁定版本的依赖。运行 `npm run build` 可生成便携的离线版本，双击 **`dist/GameForge.html`** 即可使用。脚本、样式、翻译和许可声明都已内嵌。如需通过 HTTP 预览生产构建，请先停止开发服务器，再运行 `npm run preview`。
+
 ## 验证与参与开发
 
 ```sh
@@ -123,3 +125,7 @@ Node 测试使用 Khronos glTF Validator 校验每个预设的三档精度，通
 欢迎贡献新预设。在 [recipes.js](src/recipes.js) 定义参数和输入规则，在 [models](src/models) 增加造型并在 [generate.js](src/generate.js) 注册。请同时补全六份翻译、可复现的测试及示例参数，并保持离线可用。
 
 GameForge 使用 Three.js 和 Lucide，构建版本包含其许可声明。项目代码及示例参数采用 [MIT 许可证](LICENSE)。
+
+---
+
+[返回工具集](https://lttlin.github.io/zh/) · [图文指南](https://lttlin.github.io/zh/tools/gameforge/)

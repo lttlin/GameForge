@@ -1,23 +1,14 @@
 # GameForge
 
-**[Live demo ↗](https://lttlin.github.io/GameForge/)** · [Quick guide](https://lttlin.github.io/tools/gameforge/) · [All tools](https://lttlin.github.io/)
-
-[简体中文](README.zh-CN.md) · [MIT license](LICENSE)
-
-Create low-poly scenery for games, locally. Pick one of six original procedural models, adjust the silhouette and palette, then export a self-contained GLB, a transparent PNG icon or an eight-direction sprite sheet. The browser and batch command share the same geometry code. No account, API key, remote model, or asset download is needed at runtime.
+**[Build a cottage ↗](https://lttlin.github.io/GameForge/)** · [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
 ![GameForge showing a timber cabin with a tiled roof, spruce trees and a stone path](docs/studio.png)
 
-## Run locally
+## One recipe, eight views
 
-Use Node.js 22.12+ and npm. A WebGL 2 browser is needed for interactive 3D.
+Type **blue cottage 6 m detailed seed 42**. Turn the cottage until the front door faces you. That angle becomes the first frame when you export the eight-way sprite sheet.
 
-```sh
-npm ci
-npm run dev
-```
-
-Open [127.0.0.1:4312](http://127.0.0.1:4312). The first install fetches the locked dependencies. To make a portable copy, run `npm run build`, then open **`dist/GameForge.html`** directly in your browser. This file includes the scripts, styles, translations and licenses. For a local HTTP preview, stop the development server and run `npm run preview`.
+Keeping a 3D scene? Take the GLB. Building a second cottage down the street? Change just the seed, then save the recipe alongside your art. Here is a [second cottage](examples/blue-cottage.json) to import. The generator understands a small vocabulary of shapes, colors and dimensions.
 
 ## Make an asset
 
@@ -110,6 +101,17 @@ GLB uses glTF 2.0, metres, Y up, a bottom-centre pivot and one static triangle m
 
 The generator checks finite coordinates, non-degenerate triangle areas, normals, colors, positive extents and contact with Y = 0. The axis-aligned box is a placement guide. Intersecting parts are intentional. There is no watertightness guarantee, physical collider, UV texture set, rig or automatic runtime LOD switching. Export individual detail levels if needed.
 
+## Make a portable copy
+
+Use Node.js 22.12+ and npm. A WebGL 2 browser is needed for interactive 3D.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:4312](http://127.0.0.1:4312). The first install fetches the locked dependencies. To make a portable copy, run `npm run build`, then open **`dist/GameForge.html`** directly in your browser. This file includes the scripts, styles, translations and licenses. For a local HTTP preview, stop the development server and run `npm run preview`.
+
 ## Verify and extend
 
 ```sh
@@ -123,3 +125,7 @@ The Node tests run Khronos glTF Validator and read each preset at each detail le
 Contributions are welcome. Define presets and input rules in [recipes.js](src/recipes.js), build shapes in [models](src/models), register them in [generate.js](src/generate.js), and add labels to all six dictionaries. Include a deterministic test and a sample recipe. Keep the runtime offline.
 
 GameForge uses Three.js and Lucide. The generated distribution includes their notices. Project code and example recipes are available under the [MIT license](LICENSE).
+
+---
+
+[Field guide](https://lttlin.github.io/tools/gameforge/) · [Other projects](https://lttlin.github.io/)
