@@ -78,7 +78,7 @@ test('icon camera centers each silhouette with a 6% margin without changing the 
   }
 })
 
-test('all eight sprite views share the pivot, scale, elevation and silhouette margin', () => {
+for (const directions of [4, 8, 16]) test(`${directions} sprite views share the pivot, scale, elevation and silhouette margin`, () => {
   const point = new Vector3()
   for (const type of Object.keys(presets)) {
     for (const base of [false, true]) {
@@ -93,8 +93,8 @@ test('all eight sprite views share the pivot, scale, elevation and silhouette ma
         camera.zoom = 6
         camera.updateProjectionMatrix()
         const original = camera.clone()
-        const shots = spriteCameras(geometry, camera)
-        assert.equal(shots.length, 8)
+        const shots = spriteCameras(geometry, camera, directions)
+        assert.equal(shots.length, directions)
         assert.deepEqual(camera.position, original.position)
         assert.ok(camera.quaternion.equals(original.quaternion))
         assert.deepEqual(camera.projectionMatrix, original.projectionMatrix)
@@ -102,7 +102,7 @@ test('all eight sprite views share the pivot, scale, elevation and silhouette ma
         const pivot = new Vector3().project(shots[0])
         let furthest = 0
         for (const [i, shot] of shots.entries()) {
-          const angle = i * Math.PI / 4
+          const angle = i * 2 * Math.PI / directions
           const c = Math.cos(angle), s = Math.sin(angle)
           const rotate = ({x, y, z}) => new Vector3(x * c + z * s, y, z * c - x * s)
           const forward = original.getWorldDirection(new Vector3())

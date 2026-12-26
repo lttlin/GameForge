@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { generate } from './generate.js'
 import { presets } from './recipes.js'
 import { variantBatch } from './variants.js'
+import { frameViewport } from './sheets.js'
 import { iconCamera, spriteCameras } from './framing.js'
 
 function floorGrid() {
@@ -238,20 +239,24 @@ export function createViewport(canvas, axis) {
     })
   }
 
-  function exportPng(sheet) {
-    const shots = sheet ? spriteCameras(model.geometry, camera) : [iconCamera(model.geometry, camera)]
-    const columns = sheet ? 4 : 1
-    const rows = shots.length / columns
-    const size = sheet ? 256 : 1024
-    return capture(columns * size, rows * size, () => {
+  function exportPng(layout, start = camera) {
+    const shots = layout ? spriteCameras(model.geometry, start, layout.directions)
+      : [iconCamera(model.geometry, start)]
+    const {width, height, frames} = layout ?? {
+      width: 1024, height: 1024, frames: [{x: 0, y: 0, w: 1024, h: 1024}],
+    }
+    return capture(width, height, () => {
+      // Some GPUs silently reduce a large drawing buffer. Never stretch or
+      // label a clipped render as a full-size sheet.
+      const gl = renderer.getContext()
+      if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) throw Error('Insufficient drawing buffer')
       // Draw directly into disjoint regions of the existing buffer. Clear
       // only once so later frames leave earlier ones intact.
       renderer.autoClear = false
       renderer.clear()
       for (const [i, shot] of shots.entries()) {
         // WebGL counts rows from the bottom. The first PNG frame is top left.
-        const row = rows - 1 - Math.floor(i / columns)
-        renderer.setViewport((i % columns) * size, row * size, size, size)
+        renderer.setViewport(...frameViewport(height, frames[i]))
         renderer.render(scene, shot)
       }
       if (!available()) throw Error('WebGL unavailable')
@@ -269,6 +274,11 @@ export function createViewport(canvas, axis) {
   }
   return {
     thumbnails, display, reset, exportPng, available, previewVariants,
+    // Capture the opening angle once, including when the turntable is spinning.
+    sheetRenderer() {
+      const start = camera.clone()
+      return layout => exportPng(layout, start)
+    },
     toggle(key) {
       if (key === 'spin') {
         controls.autoRotate = !controls.autoRotate

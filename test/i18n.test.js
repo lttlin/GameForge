@@ -23,7 +23,7 @@ test('all six locales contain the same non-empty keys, including every control a
       assert.equal(parsePrompt(strings[type + 'Example'] + ' seed 9')?.type, type)
     }
   }
-  for (const file of ['main','ui','library']) {
+  for (const file of ['main','ui','library','turntable']) {
     const source = await readFile(new URL('../src/' + file + '.js', import.meta.url), 'utf8')
     for (const [,key] of source.matchAll(/(?:\b(?:t|libraryText)\(|error: )'([^']+)'/g)) assert.ok(messages.en[key], key)
   }

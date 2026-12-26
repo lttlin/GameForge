@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { angleStep } from './sheets.js'
 
 // Measure the union of all projected silhouettes. Using one square for the
 // entire sequence keeps the pivot and the pixels-per-metre ratio fixed.
@@ -34,11 +35,12 @@ export function iconCamera(geometry, camera) {
   return frame(geometry, [camera.clone()])[0]
 }
 
-export function spriteCameras(geometry, camera) {
+export function spriteCameras(geometry, camera, directions = 8) {
+  const step = angleStep(directions) * Math.PI / 180
   const axis = new Vector3(0, 1, 0)
-  const shots = Array.from({length: 8}, (_, i) => {
+  const shots = Array.from({length: directions}, (_, i) => {
     const shot = camera.clone()
-    const angle = i * Math.PI / 4
+    const angle = i * step
     // Rotate both position and orientation about the asset's Y axis. This
     // preserves the starting heading even when looking straight down.
     shot.position.applyAxisAngle(axis, angle)

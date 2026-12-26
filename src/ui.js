@@ -56,7 +56,10 @@ export function shell(t) {
       ${button('more','ChevronDown',t('more'),'aria-expanded="false"')}
       <div id="menu" hidden>
         <button id="png">${icon('Image')}${t('png')}</button>
-        <button id="sprites" title="${t('guideSprites')}">${icon('Grid2X2')}
+        <button id="turntable" aria-haspopup="dialog">${icon('Grid2X2')}
+          <span>${t('turntable')}<small>${t('turntableOptions')}</small></span>
+        </button>
+        <button id="sprites" title="${t('guideSprites')}">${icon('Download')}
           <span>${t('sprites')}<small>${t('spritesSize')}</small></span>
         </button>
         <button id="json">${icon('FileJson')}${t('json')}</button>

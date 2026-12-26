@@ -6,6 +6,8 @@ import { backupKiB, savedLimit, recipeKey, readBackup, mergeBackup, withWriter }
 import { generate } from './generate.js'
 import { encodeGLB, readRecipe } from './glb.js'
 import { createViewport } from './viewport.js'
+import { sheetLayout } from './sheets.js'
+import { turntableContent, bindTurntable } from './turntable.js'
 
 const $ = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
@@ -138,6 +140,7 @@ function updateUI() {
 
 function apply(config, { home = false, record = true, prompt = false } = {}) {
   const next = generate(config)
+  closeTurntable()
   if (record && !same(next.config, asset.config)) {
     undo.push(asset.config)
     if (undo.length > 80) undo.shift()
@@ -184,7 +187,23 @@ function download(data, format, config = asset.config) {
   toast(t(message))
 }
 
+let disposeTurntable
+function closeTurntable() {
+  disposeTurntable?.()
+  disposeTurntable = null
+}
+
+function turntable() {
+  const { config } = asset
+  $('#more').focus()
+  dialog(t('turntable'), turntableContent(config, t))
+  disposeTurntable = bindTurntable({
+    modal: $('dialog'), config, render: view.sheetRenderer(), locale, t, downloadFile, close: closeTurntable,
+  })
+}
+
 function dialog(title, content) {
+  closeTurntable()
   $('#dialog-title').textContent = title
   $('#dialog-body').innerHTML = content
   if (!$('dialog').open) $('dialog').showModal()
@@ -387,7 +406,8 @@ function updateAvailability() {
   const available = view?.available() ?? false
   $('#unavailable').hidden = available
   $('#tools').hidden = !available
-  $('#png').disabled = $('#sprites').disabled = $('#variants').disabled = !available
+  $('#png').disabled = $('#sprites').disabled = $('#turntable').disabled = $('#variants').disabled = !available
+  if (!available) closeTurntable()
   $('.axis').style.display = available ? '' : 'none'
   if (!available && $('#variant-grid') && $('dialog').open) $('dialog').close()
 }
@@ -405,6 +425,7 @@ function help() {
 }
 
 function init() {
+  closeTurntable()
   const canvas = $('canvas'), axis = $('.axis')
   const current = $('#prompt')?.value
   const example = exampleType(current ?? '')
@@ -535,11 +556,12 @@ function init() {
     $('#more').setAttribute('aria-expanded', !$('#menu').hidden)
   }
   $('#export').onclick = () => download(encodeGLB(asset), 'glb')
+  $('#turntable').onclick = turntable
   $('#png').onclick = $('#sprites').onclick = async event => {
     const format = event.currentTarget.id
     const { config } = asset
     try {
-      const png = await view.exportPng(format === 'sprites')
+      const png = await view.exportPng(format === 'sprites' ? sheetLayout() : null)
       if (!png) throw Error('PNG encoding failed')
       download(png, format, config)
     } catch {

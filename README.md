@@ -4,9 +4,16 @@
 
 ![GameForge showing a timber cabin with a tiled roof, spruce trees and a stone path](docs/studio.png)
 
+<details>
+<summary>View the worked example</summary>
+
+![Sixteen angles of a blue cottage in a four-by-four sprite sheet, with the last frame enlarged](docs/practice.png)
+
+</details>
+
 ## One recipe, eight views
 
-Type **blue cottage 6 m detailed seed 42**. Turn the cottage until the front door faces you. That angle becomes the first frame when you export the eight-way sprite sheet.
+Type **blue cottage 6 m detailed seed 42**. Turn the cottage until the front door faces you. Open **Turntable sprite sheet** from the export menu. That angle becomes the first frame. Try the default eight directions or switch to sixteen for a smaller turn between frames.
 
 Keeping a 3D scene? Take the GLB. Building a second cottage down the street? Change just the seed, then save the recipe alongside your art. Here is a [second cottage](examples/blue-cottage.json) to import. The generator understands a small vocabulary of shapes, colors and dimensions.
 
@@ -43,13 +50,32 @@ To turn the backup into GLBs, put the downloaded file in the project directory a
 npm run batch -- gameforge-saved.json output/from-backup
 ```
 
-### Export an eight-direction sprite sheet
+### Inspect and export a turntable
 
-1. Try `blue cottage 6 m detailed seed 42`. Drag to choose the starting angle and tilt. Switch off **Terrain base** if you want just the building.
-2. Open the arrow next to **Export GLB** and choose **8-way sprite sheet**. This downloads `gameforge-cottage-42-sprites.png` for the example. The feature works in the browser and offline HTML with WebGL 2.
-3. Slice the transparent **1024 × 512** PNG into **4 columns × 2 rows** of **256 × 256** pixels with zero offset and spacing. Read left to right, starting at the top left. The top row shows 0°, 45°, 90° and 135° relative to the starting view. The bottom row continues from 180° through 315°.
+1. Import the [blue cottage](examples/blue-cottage.json) with **Load JSON or GLB**. Drag to set the starting view and tilt. Disable **Terrain base** for the building alone.
+2. Open the arrow beside **Export GLB** and choose **Turntable sprite sheet**. Select the number of directions and a square frame size of 64, 128, 256 or 512 pixels. The output dimensions and transparent preview update together.
+3. Click a numbered cell for a larger view, angle and pixel coordinates. With the grid focused, use the arrow keys or Home and End. The checkerboard, numbers, guides, wireframe and floor shadow stay out of the image.
+4. Choose **Download PNG** and **Frame JSON** without changing the settings between downloads. Both files describe the displayed sheet. Wait for both buttons to become available after any change. If rendering fails, retry or choose a smaller size.
 
-The camera orbits the model about +Y (from +Z toward +X) at a fixed elevation. All eight frames share one scale, pivot position and lighting setup. Framing fits every angle regardless of preview zoom. Use the same anchor in each cell and disable automatic trimming to keep the model steady. Grid, guides, wireframe and floor shadows are omitted. Exporting leaves the preview and recipe unchanged.
+| Directions | Columns × rows | Angle step | Sheet at 256 px per cell |
+| ---: | ---: | ---: | ---: |
+| 4 | 2 × 2 | 90° | 512 × 512 |
+| 8 (default) | 4 × 2 | 45° | 1024 × 512 |
+| 16 | 4 × 4 | 22.5° | 1024 × 1024 |
+
+The maximum sheet is 2048 × 2048 px. The reset button restores 8 directions and 256 px cells. **Quick PNG · 8 directions** in the export menu always uses those defaults. Both paths work offline with WebGL 2.
+
+The opening view stays fixed while adjusting the sheet. The camera orbits around +Y (from +Z toward +X). Frames share the same scale, pivot position, tilt and lighting. All silhouettes fit regardless of preview zoom. Use a consistent anchor and turn off automatic trimming in the engine. Press Esc to close and adjust the camera. Reopening keeps the settings in this page and captures the new view. Changing the recipe discards the old preview. Exporting leaves the recipe and undo history intact.
+
+#### Frame rectangles
+
+With the sample cottage, 16 directions and 128 px cells produce `gameforge-cottage-48326-sprites-16x128.png` and a matching `.json`. The default pair retains the shorter base name `gameforge-cottage-48326-sprites`. The JSON is a frame map for the PNG. Save the recipe separately to edit the model later.
+
+The map includes `version` (1), `image`, `width`, `height`, `directions`, `frameSize`, `columns`, `rows`, `origin` (`top-left`), `axis` (`+Y`) and `frames`. Frames are ordered left to right, top row first. The UI counts from 1 and the JSON index starts at 0. Angles are degrees relative to the starting view. The rectangle uses pixels with X increasing right and Y increasing down, with no gaps or padding between cells. In the 512 × 512 example, cell 16 is the last rectangle.
+
+```json
+{"index": 15, "angle": 337.5, "x": 384, "y": 384, "w": 128, "h": 128}
+```
 
 ### Make an icon or reopen a model
 
@@ -130,7 +156,7 @@ npm run build
 npm run check:ui
 ```
 
-The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. It decodes the PNGs and checks all eight frames for transparency, distinct views and complete silhouettes. It also downloads a backup, runs it through the batch CLI, restores it twice, and checks invalid files and simulated storage failure. Screenshots and test downloads go to `output/playwright/`.
+The Node tests run Khronos glTF Validator and read each preset at each detail level through Three.js GLTFLoader. They also cover all 12 turntable layouts, frame rectangles, stale PNG responses, reproducibility, boundary parameters, invalid data, parser behavior, language matching and translation parity. The UI check uses an isolated, offline Playwright session and installed Google Chrome. Set `GAMEFORGE_BROWSER=chromium` if using a Playwright Chromium installation. It decodes the PNGs and checks all eight frames for transparency, distinct views and complete silhouettes. It also downloads a backup, runs it through the batch CLI, restores it twice, and checks invalid files and simulated storage failure. Screenshots and test downloads go to `output/playwright/`.
 
 Contributions are welcome. Define presets and input rules in [recipes.js](src/recipes.js), build shapes in [models](src/models), register them in [generate.js](src/generate.js), and add labels to all six dictionaries. Include a deterministic test and a sample recipe. Keep the runtime offline.
 
