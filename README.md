@@ -55,7 +55,8 @@ npm run batch -- gameforge-saved.json output/from-backup
 1. Import the [blue cottage](examples/blue-cottage.json) with **Load JSON or GLB**. Drag to set the starting view and tilt. Disable **Terrain base** for the building alone.
 2. Open the arrow beside **Export GLB** and choose **Turntable sprite sheet**. Select the number of directions and a square frame size of 64, 128, 256 or 512 pixels. The output dimensions and transparent preview update together.
 3. Click a numbered cell for a larger view, angle and pixel coordinates. With the grid focused, use the arrow keys or Home and End. The checkerboard, numbers, guides, wireframe and floor shadow stay out of the image.
-4. Choose **Download PNG** and **Frame JSON** without changing the settings between downloads. Both files describe the displayed sheet. Wait for both buttons to become available after any change. If rendering fails, retry or choose a smaller size.
+4. For one view, choose **Save frame PNG** below its coordinates, or press Tab and Enter from the selected cell. This crops the full-resolution PNG and preserves every pixel, including transparency. The filename uses the displayed frame number, starting at `-frame-01.png`.
+5. For the whole sheet, choose **Save sheet PNG** and **Frame JSON** without changing the settings between downloads. Wait for the preview to finish after any change. If rendering fails, retry or choose a smaller size.
 
 | Directions | Columns × rows | Angle step | Sheet at 256 px per cell |
 | ---: | ---: | ---: | ---: |
@@ -63,7 +64,7 @@ npm run batch -- gameforge-saved.json output/from-backup
 | 8 (default) | 4 × 2 | 45° | 1024 × 512 |
 | 16 | 4 × 4 | 22.5° | 1024 × 1024 |
 
-The maximum sheet is 2048 × 2048 px. The reset button restores 8 directions and 256 px cells. **Quick PNG · 8 directions** in the export menu always uses those defaults. Both paths work offline with WebGL 2.
+The maximum sheet is 2048 × 2048 px. The reset button restores 8 directions and 256 px cells. **Quick PNG · 8 directions** in the export menu always uses those defaults. Both paths work offline with WebGL 2. Single-frame export also uses the browser’s Compression Streams API. If unavailable, download the sheet and use the frame rectangles below.
 
 The opening view stays fixed while adjusting the sheet. The camera orbits around +Y (from +Z toward +X). Frames share the same scale, pivot position, tilt and lighting. All silhouettes fit regardless of preview zoom. Use a consistent anchor and turn off automatic trimming in the engine. Press Esc to close and adjust the camera. Reopening keeps the settings in this page and captures the new view. Changing the recipe discards the old preview. Exporting leaves the recipe and undo history intact.
 

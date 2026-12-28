@@ -1,4 +1,5 @@
 import { icon } from './ui.js'
+import { framePng } from './frame-png.js'
 import { angleStep, createSheetPreview, directionCounts, frameSizes, sheetLayout, sheetManifest } from './sheets.js'
 
 // Keep settings for the next export in this tab. No image or recipe is cached.
@@ -33,8 +34,13 @@ export function turntableContent(config, t) {
         </div>
         <div class="sheet-inspector">
           <div class="sheet-checker"><img id="sheet-zoom" alt=""></div>
-          <div id="sheet-selection" aria-live="polite">
-            <strong id="sheet-frame"></strong><span id="sheet-coordinates"></span>
+          <div class="sheet-current">
+            <div id="sheet-selection" aria-live="polite">
+              <strong id="sheet-frame"></strong><span id="sheet-coordinates"></span>
+            </div>
+            <button id="sheet-frame-png" aria-describedby="sheet-frame" disabled>
+              ${icon('Download')}<span>${t('sheetFramePng')}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -54,20 +60,29 @@ export function bindTurntable({modal, config, render, locale, t, downloadFile, c
   const panel = find('#sheet-panel'), view = find('#sheet-view'), grid = find('#sheet-grid')
   const image = find('#sheet-preview'), zoom = find('#sheet-zoom')
   const size = find('#sheet-size'), status = find('#sheet-status'), retry = find('#sheet-retry')
-  const png = find('#sheet-png'), json = find('#sheet-json')
+  const png = find('#sheet-png'), json = find('#sheet-json'), frameButton = find('#sheet-frame-png')
   const preview = createSheetPreview(render, async url => {
     image.src = url
     await image.decode()
     return image
   })
-  let ready, pending, index = 0
+  let ready, pending, frameJob, index = 0
   const active = () => modal.open && panel.isConnected
   const label = frame => t('sheetFrame').replace('{number}', frame.index + 1) + ' · ' + frame.angle.toLocaleString(locale) + '°'
+
+  function cancelFrame() {
+    frameJob?.abort()
+    frameJob = null
+    frameButton.removeAttribute('aria-busy')
+  }
 
   function select(i, focus) {
     if (!ready) return
     const {frames, frameSize} = ready.layout
-    index = (i + frames.length) % frames.length
+    const next = (i + frames.length) % frames.length
+    if (next !== index) cancelFrame()
+    if (!frameJob) status.textContent = t('sheetHint').replace('{step}', angleStep(frames.length).toLocaleString(locale))
+    index = next
     const frame = frames[index]
     for (const button of grid.children) {
       const selected = Number(button.dataset.frame) === index
@@ -98,8 +113,9 @@ export function bindTurntable({modal, config, render, locale, t, downloadFile, c
 
   function clear() {
     if (pending !== undefined) cancelAnimationFrame(pending)
+    cancelFrame()
     ready = null
-    png.disabled = json.disabled = true
+    png.disabled = json.disabled = frameButton.disabled = true
     grid.replaceChildren()
     find('#sheet-frame').textContent = ''
     find('#sheet-coordinates').textContent = ''
@@ -129,8 +145,7 @@ export function bindTurntable({modal, config, render, locale, t, downloadFile, c
         grid.innerHTML = layout.frames.map(frame =>
           `<button data-frame="${frame.index}" aria-label="${label(frame)}"><span>${frame.index + 1}</span></button>`).join('')
         select(index, false)
-        png.disabled = json.disabled = false
-        status.textContent = t('sheetHint').replace('{step}', angleStep(layout.directions).toLocaleString(locale))
+        png.disabled = json.disabled = frameButton.disabled = false
       } catch {
         if (!active()) return
         clear()
@@ -167,6 +182,29 @@ export function bindTurntable({modal, config, render, locale, t, downloadFile, c
   retry.onclick = () => {
     size.focus()
     refresh()
+  }
+  frameButton.onclick = async () => {
+    if (!active() || !ready || frameJob) return
+    const sheet = ready, selected = index
+    const job = new AbortController()
+    frameJob = job
+    frameButton.setAttribute('aria-busy', 'true')
+    status.textContent = t('sheetFramePreparing')
+    try {
+      const data = await framePng(sheet, selected, job.signal)
+      if (!active() || frameJob !== job || ready !== sheet) return
+      const name = sheetManifest(config, sheet.layout).image
+      const number = String(selected + 1).padStart(2, '0')
+      downloadFile(data, name.replace(/\.png$/, `-frame-${number}.png`), 'image/png')
+      status.textContent = t('sheetFrameDownload').replace('{number}', selected + 1)
+    } catch {
+      if (active() && frameJob === job) status.textContent = t('sheetFrameError')
+    } finally {
+      if (frameJob === job) {
+        frameJob = null
+        frameButton.removeAttribute('aria-busy')
+      }
+    }
   }
   png.onclick = json.onclick = event => {
     if (!active() || !ready) return
